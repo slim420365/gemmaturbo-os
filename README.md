@@ -1,17 +1,22 @@
-# GemmaTurbo OS — Device Images & Universal Node Overlay
+# GemmaTurbo OS v2.6.0-arm64 — OS-Neutral ARM64 Companion OS Profile & Universal Node Overlay
 
-Companion repository for **Gemma Suite** (`https://github.com/slim420365/gemma-suite`). Kept separate so device `.img.xz` releases never interfere with Gemma Studio's `/releases/latest` auto-updater feed.
+Companion repository for **Gemma Suite v9.6.3** (`https://github.com/slim420365/gemma-suite`). Kept separate so ARM64 companion OS profile releases never interfere with Gemma Studio's `/releases/latest` auto-updater feed.
 
-## Device Compatibility Table
+## What's New in v2.6.0-arm64
 
-| Device | Codename | Download | Status |
+- **OS-Neutral ARM64 Companion OS Profile** — Replaces legacy device-specific naming with a unified `arm64` companion OS profile designed for Gemma Suite v9.6.3 multi-device deployments.
+- **Universal Node Compatibility** — Supports ARM64 Linux and Android companion devices alongside desktop Gemma Studio hosts in an additive A/B/C/D...N mesh.
+
+## Compatibility Table
+
+| Target Profile | Architecture | Download / Overlay | Status |
 | :--- | :--- | :--- | :--- |
-| **AYN Thor** *(Snapdragon 8 Gen 2)* | `ayn-thor` | `gemmaturbo-os-v2.5.1-thor.zip` *(overlay)* | Testing (microSD only; MR `!9646` if not in default `pmaports`) |
-| **Any ARM64 Linux Handheld** *(ROCKNIX, Armbian, postmarketOS)* | Universal | `gemma-node-overlay-v8.5.0.tar.gz` | Ready |
-| **Any Android Handheld, Phone, or Tablet** | Universal | `gemma-node-overlay-v8.5.0.tar.gz` → `Launch-Node-Termux.sh` | Ready (zero flashing) |
+| **GemmaTurbo OS Companion Profile** | `arm64` | `v2.6.0-arm64` (OS-neutral profile) | Ready |
+| **Any ARM64 Linux Device** *(ROCKNIX, Armbian, postmarketOS)* | Universal (`arm64`) | `gemma-node-overlay-v8.5.0.tar.gz` | Ready |
+| **Any Android Handheld, Phone, or Tablet** | Universal (`arm64`) | `gemma-node-overlay-v8.5.0.tar.gz` → `Launch-Node-Termux.sh` | Ready (zero flashing) |
 
-> **Important:** Bare-metal `.img.xz` images are **device-specific**. Do **not** flash an `ayn-thor` image onto a different handheld model—use the universal tarball or Termux setup instead.
+> **Important:** Always verify that any bare-metal `.img.xz` image matches your target hardware profile. When in doubt, use the universal tarball or Termux setup for zero-flash deployment.
 
-## Boot Controls (AYN Thor)
-- **Power + Volume Down:** Opens the LK / OpenABL bootloader menu to switch default boot mode between **Android** and **Linux / Loader**.
-- **Power + Volume Up:** One-time boot override back to **Android** without changing your default setting.
+## Boot Controls (Typical ARM64 Handheld / Dual-Boot Devices)
+- **Power + Volume Down:** Opens the bootloader menu to switch default boot mode between the host OS and **Linux / Loader**.
+- **Power + Volume Up:** One-time boot override back to the host OS without changing your default setting.
