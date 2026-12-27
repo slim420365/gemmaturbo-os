@@ -1,22 +1,13 @@
-# GemmaTurbo OS v2.6.0-arm64 — OS-Neutral ARM64 Companion OS Profile & Universal Node Overlay
+# GemmaTurbo OS v2.6.0 (ARM64)
 
-Companion repository for **Gemma Suite v9.6.7** (`https://github.com/slim420365/gemma-suite`). Kept separate so ARM64 companion OS profile releases never interfere with Gemma Studio's `/releases/latest` auto-updater feed.
+Companion ARM64 Linux compute-node overlay and OS profile for **Gemma Suite v9.7.0**.
 
-## What's New in v2.6.0-arm64
+## Release Assets
+- **OS Profile:** `gemmaturbo-os-v2.6.0-arm64.zip` (13,286 B · `08cc34b3cfd0cbac9704e66b38feb394e24459a078de6ab1780be3efc27bc477`)
+- **Node Overlay (v9.7.0 parity):** `gemma-node-overlay-v9.7.0.tar.gz` (11,759 B · `08a61988451ee6444a422e64e1f080bf8615197818144e6d6c712d39dd033010`)
+- **Build & Multi-Device Guide:** `GemmaTurbo-OS-v2.6.0-Build-and-Multi-Device-Guide.pdf` (OS-neutral, v9.7.0 parity)
 
-- **OS-Neutral ARM64 Companion OS Profile** — Replaces legacy device-specific naming with a unified `arm64` companion OS profile designed for Gemma Suite v9.6.7 multi-device deployments.
-- **Universal Node Compatibility** — Supports ARM64 Linux and Android companion devices alongside desktop Gemma Studio hosts in an additive A/B/C/D...N mesh.
+## Quick Join
+Extract `gemma-node-overlay-v9.7.0.tar.gz` and run `gemma_node_agent.py --join <HOST_IP:8420> --code <6_DIGIT_CODE>` or use `Launch-Node-Linux.sh`, `Launch-Node-Termux.sh`, or `Launch-Node-Windows.bat`.
 
-## Compatibility Table
-
-| Target Profile | Architecture | Download / Overlay | Status |
-| :--- | :--- | :--- | :--- |
-| **GemmaTurbo OS Companion Profile** | `arm64` | `v2.6.0-arm64` (OS-neutral profile) | Ready |
-| **Any ARM64 Linux Device** *(ROCKNIX, Armbian, postmarketOS)* | Universal (`arm64`) | `gemma-node-overlay-v9.6.7.tar.gz` | Ready |
-| **Any Android Handheld, Phone, or Tablet** | Universal (`arm64`) | `gemma-node-overlay-v9.6.7.tar.gz` → `Launch-Node-Termux.sh` | Ready (zero flashing) |
-
-> **Important:** Always verify that any bare-metal `.img.xz` image matches your target hardware profile. When in doubt, use the universal tarball or Termux setup for zero-flash deployment.
-
-## Boot Controls (Typical ARM64 Handheld / Dual-Boot Devices)
-- **Power + Volume Down:** Opens the bootloader menu to switch default boot mode between the host OS and **Linux / Loader**.
-- **Power + Volume Up:** One-time boot override back to the host OS without changing your default setting.
+Desktop, mobile (iPhone/iPad Safari), and Meta Quest 3/3S headsets connect directly to the primary host's `:8420` PWA thin-client interface over LAN or Tailscale HTTPS (`tailscale serve --bg 8420`).
