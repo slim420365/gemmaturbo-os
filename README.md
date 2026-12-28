@@ -1,9 +1,9 @@
 # GemmaTurbo OS v2.7.0 (ARM64)
 
-OS-neutral companion OS profile and full-parity **12-file universal node overlay** for **Gemma Suite v9.9.0** (Studio v9.9.0 + Bench v4.3.0).
+OS-neutral companion OS profile and full-parity **12-file universal node overlay** for **Gemma Suite v9.11.0** (Studio v9.11.0 + Bench v4.3.0).
 
 ## Basic Users (Quick Start)
-1. Download `gemma-node-overlay-v9.9.0.tar.gz` (or `gemmaturbo-os-v2.7.0-arm64.zip`).
+1. Download `gemma-node-overlay-v9.11.0.tar.gz` (or `gemmaturbo-os-v2.7.0-arm64.zip`).
 2. Extract it on your device and start the node agent:
    - **Linux / ARM64:** `bash mesh-node/Launch-Node-Linux.sh`
    - **macOS:** `./mesh-node/Launch-Node-macOS.command`
@@ -21,5 +21,5 @@ OS-neutral companion OS profile and full-parity **12-file universal node overlay
 
 ## Assets
 - `gemmaturbo-os-v2.7.0-arm64.zip` — Full ARM64 profile synced with all 12 `mesh-node/` files + `arm64-os/devices/generic-arm64.json`
-- `gemma-node-overlay-v9.9.0.tar.gz` — Byte-for-byte mirror of Gemma Studio v9.9.0's `mesh-node/`
+- `gemma-node-overlay-v9.11.0.tar.gz` — Byte-for-byte mirror of Gemma Studio v9.11.0's `mesh-node/`
 - `GemmaTurbo-OS-v2.7.0-Build-and-Multi-Device-Guide.pdf` — Simple Basic + Power User setup guide
