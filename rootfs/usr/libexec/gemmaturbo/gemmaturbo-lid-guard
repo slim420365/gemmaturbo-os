@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""
+GemmaTurbo OS Clamshell Lid Guard for AYN Thor (gpio-keys-lid SW_LID).
+When Accelerator Node mode is active (/run/gemmaturbo/lid-guard-active == "1"),
+holds a systemd-inhibit sleep lock and blanks both DSI panels when the lid closes,
+restoring saved brightness when opened.
+"""
+import glob
+import struct
+import subprocess
+import time
+from pathlib import Path
+
+LID_ACTIVE = Path("/run/gemmaturbo/lid-guard-active")
+TOP_BL = Path("/sys/class/backlight/ae96000.dsi.0/brightness")
+BOT_BL = Path("/sys/class/backlight/ae94000.dsi.0/brightness")
+EV_SW = 0x05
+SW_LID = 0x00
+
+
+def find_lid_event() -> str:
+    try:
+        blocks = Path("/proc/bus/input/devices").read_text(errors="ignore").split("\n\n")
+        for blk in blocks:
+            if 'Name="gpio-keys-lid"' in blk:
+                for line in blk.splitlines():
+                    if line.startswith("H: Handlers="):
+                        for tok in line.split():
+                            if tok.startswith("event"):
+                                return f"/dev/input/{tok}"
+    except OSError:
+        pass
+    return ""
+
+
+def read_int(p: Path, default: int) -> int:
+    try:
+        return int(p.read_text().strip())
+    except Exception:
+        return default
+
+
+def write_int(p: Path, val: int):
+    try:
+        p.write_text(f"{val}\n")
+    except OSError:
+        pass
+
+
+def is_guard_enabled() -> bool:
+    try:
+        return LID_ACTIVE.read_text().strip() == "1"
+    except OSError:
+        return False
+
+
+def main():
+    dev = find_lid_event()
+    if not dev:
+        # No lid device detected; idle cleanly
+        while True:
+            time.sleep(60)
+
+    saved_top = 2048
+    saved_bot = 180
+    inhibit_proc = None
+
+    with open(dev, "rb") as f:
+        fmt = "llHHI"
+        sz = struct.calcsize(fmt)
+        while True:
+            data = f.read(sz)
+            if len(data) < sz:
+                time.sleep(0.2)
+                continue
+            _sec, _usec, ev_type, code, value = struct.unpack(fmt, data)
+            if ev_type == EV_SW and code == SW_LID:
+                if value == 1 and is_guard_enabled():
+                    # Lid closed in Accelerator Node mode: inhibit sleep + blank screens
+                    saved_top = max(256, read_int(TOP_BL, 2048))
+                    saved_bot = max(64, read_int(BOT_BL, 180))
+                    if inhibit_proc is None or inhibit_proc.poll() is not None:
+                        inhibit_proc = subprocess.Popen([
+                            "/usr/bin/systemd-inhibit",
+                            "--what=handle-lid-switch:sleep",
+                            "--who=GemmaTurbo-Accelerator",
+                            "--why=Headless AI Accelerator Node active",
+                            "--mode=block",
+                            "/usr/bin/sleep", "infinity",
+                        ])
+                    write_int(TOP_BL, 0)
+                    write_int(BOT_BL, 0)
+                elif value == 0:
+                    # Lid opened: restore panels and release inhibit
+                    write_int(TOP_BL, saved_top)
+                    write_int(BOT_BL, saved_bot)
+                    if inhibit_proc and inhibit_proc.poll() is None:
+                        inhibit_proc.terminate()
+                        inhibit_proc = None
+
+
+if __name__ == "__main__":
+    main()

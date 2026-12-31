@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Uninstall Gemma Studio
+Comment=Remove Gemma Studio (preserves chat history by default)
+Exec=bash -lc '"$HOME/.local/share/gemma-studio/scripts/gemma-studio-uninstall.sh"; read -rp "Press Enter to close..."'
+Icon=gemma-studio-uninstaller
+Terminal=true
+Type=Application
+Categories=System;Utility;

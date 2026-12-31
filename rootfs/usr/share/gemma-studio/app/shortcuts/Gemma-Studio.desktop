@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Gemma Studio
+GenericName=Native Local Gemma & Gemini Workspace
+Comment=Launch Gemma Studio native desktop application
+Exec=gemma-studio
+Icon=gemma-studio
+Terminal=false
+Type=Application
+Categories=Development;Utility;Network;
+StartupNotify=true
+StartupWMClass=gemma-studio

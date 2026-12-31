@@ -1,0 +1,24 @@
+/* Armada System UI v1.5.1 — OLED Pure Black */
+:root {
+  --armada-l-bg: #f8fafc;
+  --armada-l-surface: #ffffff;
+  --armada-l-card: #e2e8f0;
+  --armada-l-border: rgba(15,23,42,0.14);
+  --armada-l-text: #020617;
+  --armada-l-muted: #475569;
+  --armada-l-accent: #0284c7;
+  --armada-l-accent-fg: #ffffff;
+  --armada-l-pulse-grad: linear-gradient(90deg, #0284c7 0.0%, #7c3aed 33.3%, #06b6d4 66.7%, #0284c7 100%);
+  --armada-l-pulse-glow: rgba(2, 132, 199, 0.45);
+
+  --armada-d-bg: #000000;
+  --armada-d-surface: #05070a;
+  --armada-d-card: #0d1117;
+  --armada-d-border: rgba(56,189,248,0.18);
+  --armada-d-text: #f8fafc;
+  --armada-d-muted: #94a3b8;
+  --armada-d-accent: #00e5ff;
+  --armada-d-accent-fg: #020617;
+  --armada-d-pulse-grad: linear-gradient(90deg, #00f5ff 0.0%, #8b5cf6 33.3%, #38bdf8 66.7%, #00f5ff 100%);
+  --armada-d-pulse-glow: rgba(0, 245, 255, 0.55);
+}

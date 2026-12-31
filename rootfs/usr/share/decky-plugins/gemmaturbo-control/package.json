@@ -1,0 +1,6 @@
+{
+  "name": "gemmaturbo-control",
+  "version": "5.0.0",
+  "description": "GemmaTurbo OS Native AYN Thor Decky QAM Plugin",
+  "main": "dist/index.js"
+}

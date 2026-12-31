@@ -1,0 +1,14 @@
+[Unit]
+Description=Ollama Local AI Engine (GemmaTurbo OS — AYN Thor)
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/gemmaturbo/ollama.env
+Environment=OLLAMA_MODELS=%h/.ollama/models
+ExecStart=/usr/bin/ollama serve
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

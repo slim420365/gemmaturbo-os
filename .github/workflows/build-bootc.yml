@@ -1,0 +1,57 @@
+name: Build & Publish GemmaTurbo OS (AYN Thor bootc ARM64)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Containerfile"
+      - "rootfs/**"
+      - ".github/workflows/build-bootc.yml"
+  schedule:
+    # Weekly rebuild to pick up upstream ghcr.io/armada-os/armada:beta updates
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-arm64-bootc:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space on ARM64 runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+          df -h
+
+      - name: Install Podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman buildah
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ${{ env.REGISTRY }} -u ${{ github.actor }} --password-stdin
+
+      - name: Build GemmaTurbo OS ARM64 bootc image
+        run: |
+          IMAGE_LOWER="$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')"
+          echo "IMAGE_LOWER=${IMAGE_LOWER}" >> "$GITHUB_ENV"
+          podman build \
+            --platform linux/arm64 \
+            --tag "${IMAGE_LOWER}:latest" \
+            --tag "${IMAGE_LOWER}:v5.0.0" \
+            -f Containerfile .
+
+      - name: Push to GHCR
+        run: |
+          podman push "${{ env.IMAGE_LOWER }}:latest"
+          podman push "${{ env.IMAGE_LOWER }}:v5.0.0"

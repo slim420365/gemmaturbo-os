@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Gemma Studio
+GenericName=Local AI Workstation
+Comment=Native AYN Thor Dual-Screen Gemma Studio (Shared Desktop & Game Mode)
+Exec=/usr/bin/gemmaturbo-studio
+Icon=gemmaturbo-studio
+Terminal=false
+Categories=Utility;Development;ArtificialIntelligence;
+StartupWMClass=gemmaturbo-studio

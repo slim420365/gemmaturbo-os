@@ -1,0 +1,24 @@
+/* Armada System UI v1.5.1 — Caliber Blueprint */
+:root {
+  --armada-l-bg: #eaf4ff;
+  --armada-l-surface: #f5faff;
+  --armada-l-card: #d6e9ff;
+  --armada-l-border: rgba(29,78,216,0.18);
+  --armada-l-text: #0c2340;
+  --armada-l-muted: #3b6594;
+  --armada-l-accent: #1d4ed8;
+  --armada-l-accent-fg: #ffffff;
+  --armada-l-pulse-grad: linear-gradient(90deg, #0284c7 0.0%, #1d4ed8 33.3%, #06b6d4 66.7%, #0284c7 100%);
+  --armada-l-pulse-glow: rgba(2, 132, 199, 0.45);
+
+  --armada-d-bg: #091c36;
+  --armada-d-surface: #0d2547;
+  --armada-d-card: #12315c;
+  --armada-d-border: rgba(186,230,253,0.24);
+  --armada-d-text: #e0f2fe;
+  --armada-d-muted: #7dd3fc;
+  --armada-d-accent: #38bdf8;
+  --armada-d-accent-fg: #0b0f16;
+  --armada-d-pulse-grad: linear-gradient(90deg, #00d4ff 0.0%, #2563eb 33.3%, #67e8f9 66.7%, #00d4ff 100%);
+  --armada-d-pulse-glow: rgba(0, 212, 255, 0.55);
+}

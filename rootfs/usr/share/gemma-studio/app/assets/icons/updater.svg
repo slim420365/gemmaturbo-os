@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f2a3d"/>
+      <stop offset="100%" stop-color="#071521"/>
+    </linearGradient>
+    <linearGradient id="crysGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#0891b2"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bgGrad)" stroke="#22d3ee" stroke-opacity="0.35" stroke-width="2.5"/>
+  <polygon points="64,20 96,42 96,86 64,108 32,86 32,42" fill="url(#crysGrad)" fill-opacity="0.18" stroke="url(#crysGrad)" stroke-width="3"/>
+  <polygon points="64,28 84,46 64,100 44,46" fill="url(#crysGrad)" fill-opacity="0.88"/>
+  <polygon points="64,28 84,46 64,62" fill="#ffffff" fill-opacity="0.28"/>
+  <line x1="64" y1="28" x2="64" y2="100" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.5"/>
+  <circle cx="96" cy="96" r="20" fill="#0891b2" stroke="#0f2a3d" stroke-width="3"/><path d="M104 94a8 8 0 1 0-2 7m2-7h-5m5 0v-5" stroke="#ffffff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

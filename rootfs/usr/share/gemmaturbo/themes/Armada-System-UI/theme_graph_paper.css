@@ -1,0 +1,24 @@
+/* Armada System UI v1.5.1 — Graph Paper */
+:root {
+  --armada-l-bg: #f0f4f8;
+  --armada-l-surface: #ffffff;
+  --armada-l-card: #e2e8f0;
+  --armada-l-border: rgba(30,64,175,0.18);
+  --armada-l-text: #0f172a;
+  --armada-l-muted: #475569;
+  --armada-l-accent: #1d4ed8;
+  --armada-l-accent-fg: #ffffff;
+  --armada-l-pulse-grad: linear-gradient(90deg, #0f766e 0.0%, #059669 33.3%, #1d4ed8 66.7%, #0f766e 100%);
+  --armada-l-pulse-glow: rgba(15, 118, 110, 0.40);
+
+  --armada-d-bg: #0b131d;
+  --armada-d-surface: #111e2d;
+  --armada-d-card: #192b40;
+  --armada-d-border: rgba(56,189,248,0.22);
+  --armada-d-text: #e2eef8;
+  --armada-d-muted: #8eb0cc;
+  --armada-d-accent: #38bdf8;
+  --armada-d-accent-fg: #0b131d;
+  --armada-d-pulse-grad: linear-gradient(90deg, #14b8a6 0.0%, #34d399 33.3%, #3b82f6 66.7%, #14b8a6 100%);
+  --armada-d-pulse-glow: rgba(20, 184, 166, 0.50);
+}

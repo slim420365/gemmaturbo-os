@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# GemmaTurbo OS v5.0.0 — AYN Thor Native Mode & AI Stack Controller
+set -uo pipefail
+
+export PATH="/usr/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/gemmaturbo"
+OLLAMA_ENV="${CFG_DIR}/ollama.env"
+RUN_DIR="/run/gemmaturbo"
+MODE_FILE="${RUN_DIR}/mode"
+RGB_FILE="${RUN_DIR}/rgb-state"
+LID_FILE="${RUN_DIR}/lid-guard-active"
+
+mkdir -p "$CFG_DIR"
+if [[ ! -f "$OLLAMA_ENV" ]]; then
+    cat > "$OLLAMA_ENV" << 'EOF'
+OLLAMA_HOST=0.0.0.0:11434
+OLLAMA_KEEP_ALIVE=5m
+OLLAMA_MAX_LOADED_MODELS=1
+OLLAMA_NUM_PARALLEL=2
+OLLAMA_FLASH_ATTENTION=1
+OLLAMA_VULKAN=0
+EOF
+fi
+
+set_state() {
+    local file="$1" val="$2"
+    if [[ -w "$(dirname "$file")" ]] || [[ -w "$file" ]]; then
+        printf '%s\n' "$val" > "$file" 2>/dev/null || true
+    fi
+}
+
+cmd="${1:-status}"
+shift || true
+
+case "$cmd" in
+    workstation)
+        set_state "$MODE_FILE" "workstation"
+        set_state "$LID_FILE" "0"
+        set_state "$RGB_FILE" "ready"
+        /usr/bin/armada-power profile performance >/dev/null 2>&1 || true
+        systemctl --user start ollama.service gemma-studio.service
+        echo "workstation"
+        ;;
+    accelerator)
+        set_state "$MODE_FILE" "accelerator"
+        set_state "$LID_FILE" "1"
+        set_state "$RGB_FILE" "accelerator"
+        /usr/bin/armada-power profile performance >/dev/null 2>&1 || true
+        systemctl --user start ollama.service
+        systemctl --user stop gemma-studio.service >/dev/null 2>&1 || true
+        echo "accelerator"
+        ;;
+    gaming|standby|stop)
+        set_state "$MODE_FILE" "gaming"
+        set_state "$LID_FILE" "0"
+        set_state "$RGB_FILE" "restore"
+        systemctl --user stop gemma-studio.service ollama.service >/dev/null 2>&1 || true
+        /usr/bin/armada-power profile balanced >/dev/null 2>&1 || true
+        echo "gaming"
+        ;;
+    vulkan)
+        val="${1:-status}"
+        if [[ "$val" == "on" || "$val" == "1" ]]; then
+            sed -i 's/^OLLAMA_VULKAN=.*/OLLAMA_VULKAN=1/' "$OLLAMA_ENV"
+            grep -q '^OLLAMA_VULKAN=' "$OLLAMA_ENV" || echo 'OLLAMA_VULKAN=1' >> "$OLLAMA_ENV"
+            systemctl --user restart ollama.service >/dev/null 2>&1 || true
+            echo "vulkan=on"
+        elif [[ "$val" == "off" || "$val" == "0" ]]; then
+            sed -i 's/^OLLAMA_VULKAN=.*/OLLAMA_VULKAN=0/' "$OLLAMA_ENV"
+            grep -q '^OLLAMA_VULKAN=' "$OLLAMA_ENV" || echo 'OLLAMA_VULKAN=0' >> "$OLLAMA_ENV"
+            systemctl --user restart ollama.service >/dev/null 2>&1 || true
+            echo "vulkan=off"
+        else
+            grep '^OLLAMA_VULKAN=' "$OLLAMA_ENV" || echo "OLLAMA_VULKAN=0"
+        fi
+        ;;
+    rgb)
+        set_state "$RGB_FILE" "${1:-restore}"
+        ;;
+    lid-guard)
+        val="${1:-0}"
+        [[ "$val" == "on" || "$val" == "1" ]] && set_state "$LID_FILE" "1" || set_state "$LID_FILE" "0"
+        ;;
+    bottom-deck)
+        if [[ -f "${XDG_RUNTIME_DIR:-/run/user/1000}/armada-bottom-env" ]]; then
+            systemctl --user stop armada-bottom-screen.service >/dev/null 2>&1 || true
+            exec /usr/bin/armada-run-bottom -- /usr/bin/gemmaturbo-bottom-deck
+        else
+            exec /usr/bin/gemmaturbo-bottom-deck
+        fi
+        ;;
+    status)
+        exec /usr/bin/gemmaturbo-hw telemetry
+        ;;
+    *)
+        echo "Usage: gemmaturbo-ctl {workstation|accelerator|gaming|vulkan on|off|rgb <state>|lid-guard on|off|bottom-deck|status}" >&2
+        exit 2
+        ;;
+esac

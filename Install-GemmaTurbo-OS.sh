@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# GemmaTurbo OS v4.3.4 — Complete One-Shot Armada OS Installer (SD-Card / $HOME)
+# GemmaTurbo OS v4.4.0 — Complete One-Shot Armada OS Installer (SD-Card / $HOME)
 # Sets up EVERYTHING in one click:
-#   1. GemmaTurbo OS v4.3.4 mesh-node + dual-screen Top & Bottom Deck (:8428)
-#   2. Full-Fat Gemma Studio v12.3.4 (verified via SHA-256) + unified venv
+#   1. GemmaTurbo OS v4.4.0 mesh-node + dual-screen Top & Bottom Deck (:8428)
+#   2. Full-Fat Gemma Studio v12.4.0 (verified via SHA-256) + unified venv
 #   3. Ollama Linux ARM64 (~/.local/bin/ollama) + systemd --user ollama.service
 #   4. Armada OS Game Mode <-> AI Mode Steam Library tile, zram & gamepad hotkeys
 #   5. Decky Loader + CSS Loader (SDH-CssLoader) + all 8 GemmaTurbo Steam Themes
@@ -18,12 +18,12 @@ mkdir -p "$LOG_DIR"
 INSTALL_LOG="$LOG_DIR/install-gemmaturbo-os.log"
 exec > >(tee -a "$INSTALL_LOG") 2>&1
 
-echo "=== GemmaTurbo OS v4.3.4 One-Shot Install Started: $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
+echo "=== GemmaTurbo OS v4.4.0 One-Shot Install Started: $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 NODE_DIR="${GEMMA_NODE_DIR:-$HOME/.local/share/gemma-node}"
 STUDIO_DIR="${GEMMA_STUDIO_DIR:-$HOME/.local/share/gemma-studio}"
-STUDIO_VER="12.3.4"
+STUDIO_VER="12.4.0"
 STUDIO_ZIP="gemma-studio-v${STUDIO_VER}.zip"
 STUDIO_URL="https://github.com/slim420365/gemma-suite/releases/download/v${STUDIO_VER}/${STUDIO_ZIP}"
 STUDIO_SHA_URL="${STUDIO_URL}.sha256"
@@ -52,7 +52,7 @@ on_error() {
 trap on_error ERR
 
 echo "================================================================"
-echo "  GemmaTurbo OS v4.3.4 + Gemma Studio v${STUDIO_VER} One-Shot Setup"
+echo "  GemmaTurbo OS v4.4.0 + Gemma Studio v${STUDIO_VER} One-Shot Setup"
 echo "  Top & Bottom Screens · Ollama ARM64 · Decky + CSS Loader"
 echo "  Target: $HOME (SD-card user-space only)"
 echo "  Log   : $INSTALL_LOG"
@@ -62,11 +62,11 @@ echo
 # [1/7] Install GemmaTurbo OS mesh-node + arm64-os + 8 CSS Loader themes
 if [[ ! -d "$SCRIPT_DIR/mesh-node" ]]; then
   echo "[ERROR] mesh-node/ folder not found next to this installer."
-  echo "        Please extract the full gemmaturbo-os-v4.3.4-arm64.zip before running."
+  echo "        Please extract the full gemmaturbo-os-v4.4.0-arm64.zip before running."
   exit 1
 fi
 
-echo "[1/7] Installing GemmaTurbo OS v4.3.4 into $NODE_DIR ..."
+echo "[1/7] Installing GemmaTurbo OS v4.4.0 into $NODE_DIR ..."
 mkdir -p "$NODE_DIR" "$STUDIO_DIR"
 cp -a "$SCRIPT_DIR/mesh-node/." "$NODE_DIR/"
 chmod +x "$NODE_DIR/arm64-os/"*.sh "$NODE_DIR/arm64-os/"*.py 2>/dev/null || true
@@ -111,7 +111,7 @@ if ! command -v ollama >/dev/null 2>&1 && [[ ! -x "$HOME/.local/bin/ollama" ]]; 
 import json, urllib.request
 req = urllib.request.Request(
     "https://api.github.com/repos/ollama/ollama/releases/latest",
-    headers={"User-Agent": "GemmaTurbo-OS/4.3.4", "Accept": "application/vnd.github+json"},
+    headers={"User-Agent": "GemmaTurbo-OS/4.4.0", "Accept": "application/vnd.github+json"},
 )
 with urllib.request.urlopen(req, timeout=20) as r:
     data = json.loads(r.read().decode("utf-8"))
@@ -179,7 +179,7 @@ sh "$NODE_DIR/arm64-os/gemmaturbo-ctl.sh" doctor || true
 
 echo
 echo "================================================================"
-echo "  ONE-SHOT SETUP COMPLETE! GemmaTurbo OS v4.3.4 + Studio v${STUDIO_VER}"
+echo "  ONE-SHOT SETUP COMPLETE! GemmaTurbo OS v4.4.0 + Studio v${STUDIO_VER}"
 echo "  - Ollama ARM64 service active on :11434"
 echo "  - Switch back to Armada OS Game Mode."
 echo "  - Steam UI is themed with GemmaTurbo Obsidian (8 themes in Decky -> CSS Loader)."

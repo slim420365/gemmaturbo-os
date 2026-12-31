@@ -1,0 +1,24 @@
+/* Armada System UI v1.5.1 — Hacker Red */
+:root {
+  --armada-l-bg: #fff1f2;
+  --armada-l-surface: #fff7f8;
+  --armada-l-card: #ffe4e6;
+  --armada-l-border: rgba(225,29,72,0.22);
+  --armada-l-text: #4c0519;
+  --armada-l-muted: #9f1239;
+  --armada-l-accent: #e11d48;
+  --armada-l-accent-fg: #ffffff;
+  --armada-l-pulse-grad: linear-gradient(90deg, #dc2626 0.0%, #db2777 33.3%, #ea580c 66.7%, #dc2626 100%);
+  --armada-l-pulse-glow: rgba(220, 38, 38, 0.45);
+
+  --armada-d-bg: #080405;
+  --armada-d-surface: #12080a;
+  --armada-d-card: #1d0c10;
+  --armada-d-border: rgba(255,42,75,0.28);
+  --armada-d-text: #ffe9ed;
+  --armada-d-muted: #c2808d;
+  --armada-d-accent: #ff2a4b;
+  --armada-d-accent-fg: #ffffff;
+  --armada-d-pulse-grad: linear-gradient(90deg, #ff1744 0.0%, #ff007f 33.3%, #ff6d00 66.7%, #ff1744 100%);
+  --armada-d-pulse-glow: rgba(255, 23, 68, 0.55);
+}

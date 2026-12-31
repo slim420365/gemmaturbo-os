@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gemma Studio Updater</title>
+  <link rel="stylesheet" href="/static/universal_themes.css?v=10.5.2" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: var(--bg, #0c0f16);
+      color: var(--text, #f1f5f9);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: clamp(14px, 3vw, 32px);
+      gap: 16px;
+    }
+    .up-wrap {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+    .up-hero {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: linear-gradient(135deg, var(--bg-elev, var(--surface, #131823)), var(--bg-panel, var(--surface-2, #181e2c)));
+      border: 1px solid var(--border, rgba(255,255,255,0.12));
+      border-top: 3px solid var(--accent, #6366f1);
+      border-radius: 18px;
+      padding: clamp(16px, 2.5vw, 26px);
+      box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+    }
+    .up-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .up-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 15px;
+      background: rgba(16,185,129,0.14);
+      border: 2px solid #10b981;
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      flex-shrink: 0;
+    }
+    .up-title { font-size: clamp(20px, 2.8vw, 28px); font-weight: 800; letter-spacing: -0.02em; }
+    .up-sub { font-size: 13px; color: var(--muted, #94a3b8); margin-top: 3px; }
+    .up-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--bg, #0c0f16);
+      border: 1px solid var(--border, rgba(255,255,255,0.14));
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .up-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+    .up-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .up-card {
+      background: var(--bg-elev, var(--surface, #131823));
+      border: 1px solid var(--border, rgba(255,255,255,0.12));
+      border-radius: 15px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .up-card-k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted, #94a3b8); font-weight: 700; }
+    .up-card-v { font-size: 18px; font-weight: 800; }
+    .up-card-s { font-size: 12px; color: var(--muted, #94a3b8); }
+    .up-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .up-btn {
+      min-height: 48px;
+      padding: 0 20px;
+      border-radius: 12px;
+      border: 1px solid var(--border, rgba(255,255,255,0.15));
+      background: var(--bg-elev, var(--surface, #131823));
+      color: var(--text, #f1f5f9);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      flex: 1 1 180px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .up-btn.primary {
+      background: var(--accent, #6366f1);
+      color: var(--accent-fg, #ffffff);
+      border-color: var(--accent, #6366f1);
+    }
+    .up-btn.good {
+      background: #10b981;
+      color: var(--bg, #0b0f16);
+      border-color: #10b981;
+    }
+    .up-btn:active { transform: scale(0.98); }
+    .up-progress {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--bg-panel, var(--surface-2, #181e2c));
+      overflow: hidden;
+      border: 1px solid var(--border, rgba(255,255,255,0.08));
+    }
+    .up-bar {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, var(--accent, #6366f1));
+      transition: width 0.25s ease;
+    }
+    .up-log {
+      flex: 1;
+      min-height: 160px;
+      max-height: 36vh;
+      overflow-y: auto;
+      background: var(--bg-elev, #0f141e);
+      border: 1px solid var(--border, rgba(255,255,255,0.12));
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--muted, #cbd5e1);
+      white-space: pre-wrap;
+    }
+    .up-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted, #94a3b8);
+    }
+    select.up-theme {
+      min-height: 38px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border, rgba(255,255,255,0.14));
+      background: var(--bg-elev, var(--surface, #131823));
+      color: var(--text, #f1f5f9);
+      font-size: 12px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="up-wrap">
+    <header class="up-hero">
+      <div class="up-brand">
+        <div class="up-icon" aria-hidden="true">↻</div>
+        <div>
+          <div class="up-title">Gemma Studio Updater</div>
+          <div class="up-sub">One-tap suite, Steam artwork, drivers &amp; layered package maintenance</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="up-pill"><span class="up-dot"></span><span id="upStatusText">Ready · v12.3.4</span></span>
+        <select id="upThemeSel" class="up-theme" aria-label="Theme"></select>
+      </div>
+    </header>
+
+    <section class="up-grid">
+      <div class="up-card">
+        <div class="up-card-k">Gemma Studio</div>
+        <div class="up-card-v" id="upStudioVer">v12.3.4</div>
+        <div class="up-card-s">Desktop &amp; Game Mode Touch Kiosk</div>
+      </div>
+      <div class="up-card">
+        <div class="up-card-k">Gemma Bench</div>
+        <div class="up-card-v">v5.1.1</div>
+        <div class="up-card-s">Portable Diagnostics Suite</div>
+      </div>
+      <div class="up-card">
+        <div class="up-card-k">GemmaTurbo OS</div>
+        <div class="up-card-v">v2.7.0</div>
+        <div class="up-card-s">Armada ARM64 + Alpine Node OS</div>
+      </div>
+      <div class="up-card">
+        <div class="up-card-k">Mesh Fleet Rack</div>
+        <div class="up-card-v" id="upNodeCount">—</div>
+        <div class="up-card-s" id="upUsbInfo">Checking USB &amp; LAN links…</div>
+      </div>
+    </section>
+
+    <div class="up-progress"><div class="up-bar" id="upBar" style="width:100%;"></div></div>
+
+    <div class="up-actions">
+      <button type="button" class="up-btn good" id="btnCheckUpdates">Check &amp; Refresh Status</button>
+      <button type="button" class="up-btn primary" id="btnRepairArt">Sync Steam Artwork &amp; Metadata</button>
+      <button type="button" class="up-btn" id="btnOpenStudio">Open Gemma Studio</button>
+      <button type="button" class="up-btn" id="btnCloseUpdater">Exit</button>
+    </div>
+
+    <div class="up-log" id="upLog">Gemma Studio Updater v12.3.4 initialized.
+Ready for desktop or Game Mode fullscreen touch control.</div>
+
+    <footer class="up-foot">
+      <span>18-Theme Universal Design System · Contract v1.1 · 100% Local-First</span>
+      <span>Restart Steam or switch Desktop → Game Mode after artwork sync.</span>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+    const THEMES = [
+      ["obsidian","Obsidian"],["light","Light"],["caliber-steel","Caliber Steel"],
+      ["caliber-blueprint","Caliber Blueprint"],["caliber-paper","Caliber Paper"],
+      ["hacker-terminal","Hacker Terminal"],["hacker-red","Hacker Red"],["fedora","Fedora"],
+      ["super-famicom","Super Famicom"],["sunset","Sunset"],["cyber-gold","Cyber Gold"],
+      ["arctic-violet","Arctic Violet"],["cyberpunk-2099","Cyberpunk 2099"],
+      ["neon-tokyo","Neon Tokyo"],["matcha-zen","Matcha Zen"],["parchment-ink","Parchment Ink"],
+      ["graph-paper","Graph Paper"],["bubblegum-pop","Bubblegum Pop"]
+    ];
+    const sel = document.getElementById("upThemeSel");
+    const saved = localStorage.getItem("gemma_universal_theme") || "obsidian";
+    THEMES.forEach(([id, label]) => {
+      const o = document.createElement("option");
+      o.value = id; o.textContent = label;
+      sel.appendChild(o);
+    });
+    document.documentElement.setAttribute("data-theme", saved);
+    sel.value = saved;
+    sel.addEventListener("change", () => {
+      document.documentElement.setAttribute("data-theme", sel.value);
+      localStorage.setItem("gemma_universal_theme", sel.value);
+    });
+
+    const logEl = document.getElementById("upLog");
+    const statusEl = document.getElementById("upStatusText");
+    const barEl = document.getElementById("upBar");
+    function log(msg) {
+      logEl.textContent += "\n[" + new Date().toLocaleTimeString() + "] " + msg;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    async function refreshStatus() {
+      barEl.style.width = "35%";
+      statusEl.textContent = "Scanning…";
+      try {
+        const r = await fetch("/api/rack/fleet");
+        const d = await r.json();
+        const s = d.summary || {};
+        document.getElementById("upNodeCount").textContent = (s.online_nodes || 0) + " / " + (s.total_nodes || 0) + " Online";
+        document.getElementById("upUsbInfo").textContent = (s.wired_usb_links || 0) + " USB/Direct link(s) · " + (s.total_free_ram_gb || 0) + " GB free RAM";
+        document.getElementById("upStudioVer").textContent = "v" + (d.suite_version || "10.5.2");
+        log("Fleet Rack scan complete: " + (s.online_nodes || 0) + "/" + (s.total_nodes || 0) + " online, " + (s.usb_hubs || 0) + " USB hub(s).");
+        statusEl.textContent = "Up to date · v" + (d.suite_version || "10.5.2");
+        barEl.style.width = "100%";
+      } catch (e) {
+        log("Could not reach local Studio API (:8420): " + e.message);
+        statusEl.textContent = "Offline";
+        barEl.style.width = "100%";
+      }
+    }
+
+    document.getElementById("btnCheckUpdates").addEventListener("click", refreshStatus);
+    document.getElementById("btnRepairArt").addEventListener("click", async () => {
+      barEl.style.width = "50%";
+      statusEl.textContent = "Syncing Steam Art…";
+      log("To apply Steam Grid PNGs, .desktop metadata & AppStream XML: run python3 ~/.local/share/gemma-studio/app/steam_art_installer.py --diagnose");
+      statusEl.textContent = "Ready";
+      barEl.style.width = "100%";
+    });
+    document.getElementById("btnOpenStudio").addEventListener("click", () => {
+      window.location.href = "/";
+    });
+    document.getElementById("btnCloseUpdater").addEventListener("click", () => {
+      fetch("/api/system/shutdown", { method: "POST" }).catch(() => {});
+      setTimeout(() => { try { window.close(); } catch (_) {} }, 200);
+    });
+
+    refreshStatus();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "GemmaTurbo Control",
+  "author": "GemmaTurbo OS",
+  "flags": [
+    "_root"
+  ],
+  "api_version": 1,
+  "publish": {
+    "tags": [
+      "ai",
+      "gemma",
+      "thor",
+      "hardware"
+    ],
+    "description": "Native AYN Thor AI mode switcher, Adreno 740 Vulkan toggle, bottom deck, RGB AI sync, and live thermals."
+  }
+}

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""
+GemmaTurbo OS 8-Zone Joystick RGB AI Status Daemon for AYN Thor.
+Watches /run/gemmaturbo/rgb-state and drives /sys/class/leds/rgb:{l1..l4,r1..r4}.
+"""
+import subprocess
+import time
+from pathlib import Path
+
+STATE_FILE = Path("/run/gemmaturbo/rgb-state")
+TARGETS = [Path(f"/sys/class/leds/rgb:{s}{i}") for s in ("l", "r") for i in range(1, 5)]
+
+COLORS = {
+    "ready": (0, 230, 140),       # Emerald
+    "thinking": (0, 200, 255),    # Cyan pulse
+    "accelerator": (255, 165, 0), # Amber
+    "standby": (120, 60, 255),    # Violet
+    "off": (0, 0, 0),
+}
+
+
+def apply_color(r: int, g: int, b: int, brightness: int = 180):
+    for led in TARGETS:
+        if not led.exists():
+            continue
+        try:
+            (led / "multi_intensity").write_text(f"{r} {g} {b}\n")
+            (led / "brightness").write_text(f"{brightness if (r or g or b) else 0}\n")
+        except OSError:
+            pass
+
+
+def main():
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    last_state = None
+    phase = 0
+    while True:
+        state = "restore"
+        if STATE_FILE.exists():
+            try:
+                state = STATE_FILE.read_text(encoding="utf-8").strip().lower() or "restore"
+            except OSError:
+                pass
+        if state == "thinking":
+            # Smooth cyan breathing pulse while Gemma generates
+            bright = 60 + int(160 * (0.5 + 0.5 * ((phase % 20) / 10.0 if (phase % 20) < 10 else (20 - (phase % 20)) / 10.0)))
+            apply_color(0, 200, 255, bright)
+            phase += 1
+            last_state = state
+            time.sleep(0.12)
+            continue
+
+        if state != last_state:
+            if state == "restore":
+                if Path("/etc/armada/rgb.json").exists():
+                    subprocess.run(["/usr/libexec/armada/armada-rgb-env", "apply"], check=False)
+                else:
+                    apply_color(0, 0, 0, 0)
+            elif state in COLORS:
+                r, g, b = COLORS[state]
+                apply_color(r, g, b, 180)
+            last_state = state
+        time.sleep(0.5)
+
+
+if __name__ == "__main__":
+    main()

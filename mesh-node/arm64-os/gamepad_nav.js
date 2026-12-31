@@ -1,4 +1,4 @@
-/* Gemma Suite v11.2.5 — Intuitive Universal Controller Navigation & UI Scale Manager
+/* Gemma Suite v12.3.4 — Intuitive Universal Controller Navigation & UI Scale Manager
  * Works on PC gaming handhelds, GemmaTurbo OS handhelds, Xbox, PlayStation,
  * Switch Pro, and any standard USB/Bluetooth PC controller via the W3C Gamepad API.
  *
@@ -36,8 +36,8 @@
 
   function injectScaleControlIntoSettings() {
     const host =
-      document.getElementById("settingsMenu") ||
-      document.getElementById("settingsPopover") ||
+      document.getElementById("gsV104SettingsMenu") ||
+      document.getElementById("settingsBackdrop") ||
       document.querySelector(".settings-dropdown, .settings-panel, #settingsModal .modal-body");
     if (!host || document.getElementById("gemmaUiScaleWrap")) return;
     const wrap = document.createElement("div");
@@ -141,7 +141,7 @@
     const openDialog = document.querySelector("dialog[open]");
     if (openDialog && isVisible(openDialog)) return openDialog;
     const modals = Array.from(
-      document.querySelectorAll(".modal:not(.hidden), .modal-overlay:not(.hidden), .modal-backdrop:not(.hidden), [role='dialog']:not(.hidden)")
+      document.querySelectorAll(".notif-drawer:not(.hidden), .drawer-backdrop:not(.hidden) .drawer, .boost-popover:not(.hidden), .modal:not(.hidden), .modal-overlay:not(.hidden), .modal-backdrop:not(.hidden), [role='dialog']:not(.hidden)")
     ).filter(isVisible);
     if (modals.length) return modals[modals.length - 1];
     return document.body;
@@ -216,11 +216,19 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
       currentEl.focus();
       if (tag === "INPUT" && (currentEl.type === "checkbox" || currentEl.type === "radio" || currentEl.type === "button" || currentEl.type === "submit")) {
-        currentEl.click();
+        if (currentEl.disabled) return;
+    try { currentEl.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, cancelable:true})); } catch(_) {}
+    try { currentEl.dispatchEvent(new MouseEvent('mousedown', {bubbles:true, cancelable:true})); } catch(_) {}
+    currentEl.click();
+    try { currentEl.dispatchEvent(new MouseEvent('mouseup', {bubbles:true, cancelable:true})); } catch(_) {}
       }
       return;
     }
+    if (currentEl.disabled) return;
+    try { currentEl.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, cancelable:true})); } catch(_) {}
+    try { currentEl.dispatchEvent(new MouseEvent('mousedown', {bubbles:true, cancelable:true})); } catch(_) {}
     currentEl.click();
+    try { currentEl.dispatchEvent(new MouseEvent('mouseup', {bubbles:true, cancelable:true})); } catch(_) {}
   }
 
   function handleBack() {
@@ -248,7 +256,7 @@
 
   function focusChatInput() {
     const inp =
-      document.getElementById("chatInput") ||
+      document.getElementById("promptInput") ||
       document.getElementById("promptInput") ||
       document.querySelector("textarea#messageInput, textarea.composer-input, textarea");
     if (inp && isVisible(inp)) {
@@ -259,15 +267,15 @@
 
   function toggleDevicesPanel() {
     const btn =
-      document.getElementById("meshMenuBtn") ||
-      document.getElementById("devicesBtn") ||
+      document.getElementById("meshBtn") ||
+      document.getElementById("openDevicesHubBtn") ||
       document.querySelector("[data-tab='devices'], button[title*='Device' i], button[title*='Mesh' i]");
     if (btn && isVisible(btn)) btn.click();
   }
 
   function toggleSettingsMenu() {
     const btn =
-      document.getElementById("settingsBtn") ||
+      document.getElementById("gsV104SettingsBtn") ||
       document.querySelector("button[aria-label*='Settings' i], button[title*='Settings' i]");
     if (btn && isVisible(btn)) btn.click();
   }
@@ -292,7 +300,7 @@
     const scope = getActiveScope();
     const candidates = [
       scope !== document.body ? scope : null,
-      document.getElementById("chatMessages"),
+      document.getElementById("chatViewport"),
       document.querySelector(".messages-container, .chat-messages, main"),
       document.scrollingElement,
     ].filter(Boolean);

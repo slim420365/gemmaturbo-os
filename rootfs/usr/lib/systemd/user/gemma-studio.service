@@ -1,0 +1,17 @@
+[Unit]
+Description=Gemma Studio Unified Backend (Shared Desktop + Game Mode)
+After=network.target ollama.service
+Wants=ollama.service
+
+[Service]
+Type=simple
+WorkingDirectory=/usr/share/gemma-studio/app
+Environment=GEMMA_STUDIO_DATA_DIR=%h/.local/share/gemma-studio
+Environment=GEMMA_STUDIO_PORT=8420
+Environment=PATH=/usr/lib/gemma-studio-venv/bin:/usr/bin:/bin
+ExecStart=/usr/lib/gemma-studio-venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8420
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

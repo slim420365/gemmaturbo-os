@@ -1,0 +1,13 @@
+/* Armada System UI v1.5.1 — Light Mode */
+:root {
+  --armada-bg: var(--armada-l-bg);
+  --armada-surface: var(--armada-l-surface);
+  --armada-card: var(--armada-l-card);
+  --armada-border: var(--armada-l-border);
+  --armada-text: var(--armada-l-text);
+  --armada-muted: var(--armada-l-muted);
+  --armada-accent: var(--armada-l-accent);
+  --armada-accent-fg: var(--armada-l-accent-fg);
+  --armada-pulse-grad: var(--armada-l-pulse-grad);
+  --armada-pulse-glow: var(--armada-l-pulse-glow);
+}

@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d9488" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Gemma Studio" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png" />
+  <title>Gemma Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <!-- Consolidated CSS Bundle v12.4.0 (11 -> 1 request): styles.css, ui_cleanup_v912.css, touch_kiosk.css, universal_themes.css, fleet_rack.css, smart_picker_v105.css, builder_v106.css, topbar_clean_v107.css, pair_backup_v108.css, ui_polish_v1010.css, responsive_v112.css -->
+  <link rel="preload" href="/static/gemma-studio.bundle.css?v=12.4.0" as="style" />
+  <link rel="stylesheet" href="/static/gemma-studio.bundle.css?v=12.4.0" />
+</head>
+<body>
+  <button class="pill-btn zen-exit-btn hidden" id="exitZenBtn" title="Exit Focus / Zen Mode (Alt+Z)">Exit Zen · Alt+Z</button>
+  <div class="app-shell" id="appShell">
+    <!-- Collapsible Gemini-Style Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon" id="brandIcon"></div>
+          <div>
+            <div class="brand-title" style="display:flex;align-items:center;gap:6px;">Gemma Studio <span class="chip" id="appHeaderVersion" style="font-size:10px;padding:1px 6px;">v12.4.0</span></div>
+            <div class="ollama-status" id="ollamaStatus">
+              <span class="status-dot" id="statusDot"></span>
+              <span id="statusText">Connecting…</span>
+            </div>
+          </div>
+        </div>
+        <button class="icon-btn small" id="sidebarCollapseBtn" title="Collapse sidebar">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-new-wrap">
+        <button class="gemini-new-btn" id="newChatBtn" title="New Chat (Ctrl+N)">
+          <svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" fill="none" stroke-width="2.2">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>New chat</span>
+        </button>
+      </div>
+
+      <div class="sidebar-search">
+        <input type="text" id="historySearch" placeholder="Search chats…" autocomplete="off" />
+      </div>
+
+      <div class="tag-filter-bar" id="tagFilterBar">
+        <button class="tag-chip active" data-tag="All">All</button>
+        <button class="tag-chip" data-tag="General">General</button>
+        <button class="tag-chip" data-tag="CAD">CAD</button>
+        <button class="tag-chip" data-tag="Code">Code</button>
+        <button class="tag-chip" data-tag="Gemini">Gemini</button>
+        <button class="tag-chip" data-tag="Google">Google</button>
+        <button class="tag-chip" data-tag="Workshop">Workshop</button>
+        <button class="tag-chip pin-chip" id="openPinsBtn" title="Configure per-tag workspace folders &amp; project notes">📌 Pins</button>
+      </div>
+
+      <div class="history-list" id="historyList"></div>
+
+      <div class="sidebar-footer">
+        <div class="footer-row">
+          <button class="footer-btn primary-subtle" id="openModelsBtn"><span>Models</span></button>
+          <button class="footer-btn" id="openIntegrationsBtn" title="Google Workspace, Desktop &amp; Creative Apps, and 3D CAD Lab"><span>Apps &amp; Tools</span></button>
+        </div>
+        <div class="footer-row footer-row-3">
+          <button class="footer-btn compact-foot" id="openMemoryBtn" title="Persistent Long-Term Memory (4B+ Gemma &amp; Gemini)"><span>🧠</span> <span class="mem-count-pill" id="sidebarMemCount">0</span></button>
+          <button class="footer-btn compact-foot" id="openFoldersBtn" title="On-Demand Local Folder Indexer"><span>📁</span> <span class="mem-count-pill" id="sidebarFolderCount">0</span></button>
+          <button class="footer-btn compact-foot" id="openBackupBtn" title="1-Click Backup &amp; Restore Vault"><span>💾 Backup</span></button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Gemini-Style Workspace -->
+    <main class="main-area">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="sidebarToggleBtn" title="Toggle sidebar">
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+
+          <div class="model-picker-wrap">
+            <select id="modelSelect" class="model-select" aria-label="Select Gemma model"></select>
+            <button class="icon-btn small" id="refreshModelsBtn" title="Refresh installed Gemma models">
+              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="boost-popover-wrap">
+            <button type="button" class="pill-btn" id="statusChipBtn" title="Model capabilities, live RAM &amp; CPU thermals">
+              <span class="pill-dot" style="background:var(--green, #22c55e);"></span>
+              <span id="statusChipSummary">Ready</span>
+            </button>
+            <div class="boost-popover hidden" id="statusChipPopover" role="dialog" aria-label="Model &amp; Hardware Status" style="left:0;right:auto;min-width:300px;">
+              <div class="section-head-row">
+                <strong class="sub-label">Model &amp; Hardware Status</strong>
+                <span class="muted" style="font-size:11px;">Live telemetry</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+                <span class="ram-live-pill hidden" id="liveRamPill" title="Live RAM used by currently loaded Gemma model in Ollama"></span>
+                <span class="thermal-live-pill hidden" id="thermalPill" title="Live CPU temperature (Linux sysfs thermal guard)"></span>
+              </div>
+              <div class="capability-bar" id="capabilityBar" style="margin-top:8px;flex-wrap:wrap;"></div>
+              <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;">
+                <button type="button" class="tiny-btn" id="unloadModelBtn" title="Unload active local model from RAM to free memory for FreeCAD/Blender">⏏ Unload Local RAM</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" class="icon-btn notif-bell-btn" id="notifBellBtn" title="Notifications &amp; Live Install Monitor" aria-label="Notifications and install monitor">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="notif-badge hidden" id="notifBadge">0</span>
+            <span class="notif-active-dot hidden" id="notifActiveDot" aria-hidden="true"></span>
+          </button>
+          <div class="theme-switcher-top" title="Switch Theme &amp; Workspace Layout">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18 2.5 2.5 0 0 0 2.5-2.5c0-.6-.2-1.1-.6-1.5-.4-.4-.6-.9-.6-1.5A2.5 2.5 0 0 1 15.8 13H18a3 3 0 0 0 3-3c0-3.9-4-7-9-7z"/>
+            </svg>
+            <select id="themeSelect" class="compact-select theme-top-select" aria-label="Theme and layout">
+              <optgroup label="Core &amp; Desktop">
+                <option value="obsidian">Obsidian · Centered</option>
+                <option value="light">Alabaster · Editorial</option>
+                <option value="fedora">Fedora · Libadwaita</option>
+                <option value="super-famicom">Super Famicom · Console</option>
+              </optgroup>
+              <optgroup label="Terminal &amp; Cyberpunk">
+                <option value="hacker-terminal">Hacker CRT · Green CLI</option>
+                <option value="hacker-red">Hacker Red · Crimson CRT</option>
+                <option value="cyber-gold">Cyber Gold · Digital Luxury</option>
+                <option value="cyberpunk-2099">Cyberpunk 2099 · HUD</option>
+                <option value="neon-tokyo">Neon Tokyo · Arcade</option>
+                <option value="arctic-violet">Arctic Violet · Synth</option>
+              </optgroup>
+              <optgroup label="Paper &amp; Engineering">
+                <option value="parchment-ink">Parchment Ink · Literary</option>
+                <option value="graph-paper">Graph Paper · Lab Grid</option>
+                <option value="caliber-paper">Caliber Paper · Notebook</option>
+                <option value="matcha-zen">Matcha Zen · Rice Paper</option>
+                <option value="caliber-steel">Caliber Steel · CAD Bench</option>
+                <option value="caliber-blueprint">Blueprint · Drafting</option>
+              </optgroup>
+              <optgroup label="Playful &amp; Pop">
+                <option value="bubblegum-pop">Bubblegum Pop · Candy</option>
+                <option value="sunset">Sunset Rose · Lounge</option>
+              </optgroup>
+            </select>
+            <button type="button" class="mode-toggle-btn" id="themeModeBtn" title="Switch Light / Dark mode for this theme" aria-label="Toggle Light or Dark mode">☀</button>
+          </div>
+
+          <div class="quick-thinking-wrap hidden" id="quickThinkingWrap" title="Off = fastest direct replies · On/High = slower, deeper step-by-step reasoning">
+            <span class="pill-dot" id="quickThinkingDot"></span>
+            <label for="quickThinkingSelect">Think</label>
+            <select id="quickThinkingSelect" class="compact-select"></select>
+          </div>
+
+          <div class="boost-popover-wrap">
+            <button class="pill-btn" id="quickBoostBtn" title="System Turbo Boost Slider (Levels 0–3, auto-restores on close)"><span class="pill-dot" id="quickBoostDot"></span><span id="quickBoostLabel">Boost L1</span></button>
+            <div class="boost-popover hidden" id="boostPopover" role="dialog" aria-label="System Turbo Boost Slider">
+              <div class="section-head-row">
+                <strong class="sub-label">System Turbo Boost</strong>
+                <span class="ram-fit good" id="boostPopBadge">L1 · Light</span>
+              </div>
+              <input type="range" id="boostPopSlider" class="boost-slider" min="0" max="3" step="1" value="1" />
+              <div class="boost-ticks">
+                <span>0 Off</span><span>1 Light</span><span>2 Balanced</span><span>3 Max</span>
+              </div>
+              <div class="boost-level-list mt-8">
+                <button type="button" class="boost-lvl-row" data-boost-lvl="0"><strong>0 · Off</strong><span>Normal desktop — nothing changed.</span></button>
+                <button type="button" class="boost-lvl-row active" data-boost-lvl="1"><strong>1 · Light</strong><span>Animations OFF · SyncThing &amp; Tailscale stay ON.</span></button>
+                <button type="button" class="boost-lvl-row" data-boost-lvl="2"><strong>2 · Balanced</strong><span>+ Performance power &amp; pauses GNOME indexers · SyncThing ON.</span></button>
+                <button type="button" class="boost-lvl-row" data-boost-lvl="3"><strong>3 · Maximum</strong><span>+ Pauses SyncThing while open · Tailscale, SSH &amp; fans stay ON.</span></button>
+              </div>
+              <div class="muted mt-6" style="font-size:11px;">Auto-restores 100% the instant Gemma Studio closes.</div>
+            </div>
+          </div>
+
+          <div class="boost-popover-wrap">
+            <button class="pill-btn" id="autoEscalateBtn" title="Auto-Escalate Slider (0 Off · 1 Light · 2 Balanced · 3 High)"><span class="pill-dot" id="autoEscalateDot"></span><span id="autoEscalateLabel">✦ Auto · Light</span></button>
+            <div class="boost-popover hidden" id="autoEscalatePopover" role="dialog" aria-label="Auto-Escalate to Cloud Gemini Slider">
+              <div class="section-head-row">
+                <strong class="sub-label">Auto-Escalate to Gemini</strong>
+                <span class="ram-fit good" id="autoEscalateBadge">L1 · Light</span>
+              </div>
+              <input type="range" id="autoEscalateSlider" class="boost-slider" min="0" max="3" step="1" value="1" />
+              <div class="boost-ticks">
+                <span>0 Off</span><span>1 Light</span><span>2 Balanced</span><span>3 High</span>
+              </div>
+              <div class="boost-level-list mt-8">
+                <button type="button" class="boost-lvl-row" data-esc-mode="off"><strong>0 · Off (Local Only)</strong><span>Never auto-offloads — always stays 100% local on Gemma.</span></button>
+                <button type="button" class="boost-lvl-row active" data-esc-mode="light"><strong>1 · Light (Minimal Offload)</strong><span>Only offloads &gt;7k tokens, huge code/docs, or vision mismatch.</span></button>
+                <button type="button" class="boost-lvl-row" data-esc-mode="balanced"><strong>2 · Balanced (Smart Auto)</strong><span>Offloads &gt;4.5k tokens or heavy multi-part analysis &amp; code.</span></button>
+                <button type="button" class="boost-lvl-row" data-esc-mode="high"><strong>3 · High (Proactive Offload)</strong><span>Offloads &gt;2.5k tokens, coding, or complex reasoning; quick chats stay local.</span></button>
+              </div>
+              <div class="mt-8" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <label for="autoEscalateTargetSelect" class="muted" style="font-size:11px;">Target model:</label>
+                <select id="autoEscalateTargetSelect" class="compact-select" style="font-size:11px;">
+                  <option value="gemini:gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Fast)</option>
+                  <option value="gemini:gemini-3.8-flash">Gemini 3.8 Flash (Deep)</option>
+                  <option value="gemini:gemini-4-hydrogen">Gemini 4 Hydrogen (Free)</option>
+                  <option value="gemini:gemini-3-flash-preview">Gemini 3 Flash</option>
+                </select>
+              </div>
+              <div class="muted mt-6" id="autoEscalateKeyHint" style="font-size:11px;">Say "stay local" in any prompt to keep that turn on Gemma.</div>
+            </div>
+          </div>
+          <div class="boost-popover-wrap">
+            <button class="pill-btn" id="meshBtn" title="Compute Mesh v7 (Offload Nodes &amp; Big Brain RAM Pool)"><span class="boost-dot" id="meshDot"></span>&#128268; <span id="meshBtnLabel">Mesh · Off</span></button>
+            <div class="boost-popover hidden" id="meshPopover" role="dialog" aria-label="Compute Mesh Drawer" style="width:345px;max-height:78vh;overflow-y:auto;">
+              <div class="boost-pop-head">
+                <strong>Compute Mesh v12.4.0</strong>
+                <span class="ram-fit good" id="meshStatusBadge">Local Only</span>
+              </div>
+              <div class="mesh-mode-row mt-6" style="grid-template-columns:repeat(4,1fr);">
+                <button type="button" class="mesh-mode-btn active" data-mesh-mode="off">Off</button>
+                <button type="button" class="mesh-mode-btn" data-mesh-mode="auto">Smart Auto</button>
+                <button type="button" class="mesh-mode-btn" data-mesh-mode="offload">Offload</button>
+                <button type="button" class="mesh-mode-btn" data-mesh-mode="pool">Pool</button>
+              </div>
+              <div class="muted mt-6" id="meshModeHint" style="font-size:10.5px;">Local Only — runs strictly on this computer with zero network scanning.</div>
+              <div class="mesh-actions-row mt-8">
+                <button type="button" class="compact-btn" id="meshScanBtn">&#128269; Scan USB / LAN</button>
+                <button type="button" class="compact-btn" id="meshAddToggleBtn">+ Add Node</button>
+                <a class="compact-btn" id="meshExportKitBtn" href="/api/mesh/export-kit" download="gemma-node-pair-kit.zip" style="text-decoration:none;">&#128230; Pair Kit</a>
+                <button type="button" class="compact-btn" id="benchImportBtn" title="Import a Gemma Bench v5.0.0 report from your Ventoy USB into a new chat">&#128229; Import Bench</button>
+              </div>
+              <div class="mesh-actions-row mt-6" id="ventoySymbiosisRow">
+                <button type="button" class="compact-btn" id="ventoySyncBtn" title="Sync Studio theme, shop checklists &amp; mesh token to Ventoy USB">&#128260; Sync Ventoy USB</button>
+                <button type="button" class="compact-btn" id="ventoyPushModelBtn" title="Copy a local .gguf model directly into Ventoy Gemma_Models/">&#128190; Push Model to USB</button>
+                <button type="button" class="compact-btn" id="benchDiffBtn" title="Compare Before vs. After Bench v5 JSON reports">&#9878;&#65039; Diff Reports</button>
+                <button type="button" class="compact-btn" id="benchCustomerBtn" title="Generate plain-English Customer Health Summary">&#128196; Customer Summary</button>
+              </div>
+              <div class="mesh-add-form hidden mt-8" id="meshAddForm">
+                <input type="text" id="meshAddName" placeholder="Name (e.g. Second PC or Handheld)" class="compact-input" />
+                <input type="text" id="meshAddHost" placeholder="IP / Tailscale (e.g. 100.x.x.x)" class="compact-input" />
+                <button type="button" class="compact-btn" id="meshAddSaveBtn">Save</button>
+              </div>
+              <div id="meshNodeList" class="mesh-node-list mt-8">
+                <div class="muted" style="font-size:11px;">Click "Scan USB / LAN" to detect plugged-in USB-C or LAN compute nodes.</div>
+              </div>
+              <div id="meshPoolControls" class="hidden mt-8" style="border-top:1px solid var(--border);padding-top:8px;">
+                <label class="muted" style="font-size:11px;display:block;margin-bottom:4px;">Big Brain Pool GGUF Path (27B+):</label>
+                <div style="display:flex;gap:6px;">
+                  <input type="text" id="meshPoolPath" placeholder="~/models/gemma-3-27b-q4.gguf" class="compact-input" style="flex:1;" />
+                  <button type="button" class="compact-btn" id="meshPoolToggleBtn">Start Pool</button>
+                </div>
+              </div>
+              <div class="mesh-guard-row mt-8">
+                <label class="muted" style="font-size:11px;">Max Temp (°C) <input type="number" id="meshMaxTemp" value="82" min="55" max="98" class="compact-input" style="width:52px;" /></label>
+                <label class="muted" style="font-size:11px;">Min Batt (%) <input type="number" id="meshMinBatt" value="20" min="5" max="80" class="compact-input" style="width:48px;" /></label>
+              </div>
+            </div>
+          </div>
+
+          <button class="pill-btn" id="quickTuneBtn" title="Live speed, eGPU &amp; hardware calibration bar (Alt+T)"><span>⚡ Tune</span></button>
+          <button class="pill-btn kbd-pill" id="openCmdPaletteBtn" title="Command Palette (Ctrl+K)"><span>Ctrl+K</span></button>
+          <button class="icon-btn help-icon-btn" id="openHelpBtn" title="Help, Tools &amp; Gemini API Guide (F1)" aria-label="Help &amp; Feature Guide">?</button>
+          <button class="icon-btn" id="modelSettingsBtn" title="Per-model settings, tools, backup &amp; preferences" aria-label="Model Settings"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        </div>
+      </header>
+
+      <!-- Chat Stream -->
+      <section class="chat-viewport" id="chatViewport">
+        <div class="empty-state" id="emptyState">
+          <div class="gemini-greeting">
+            <div class="empty-gem" id="emptyHeroIcon"></div>
+            <h1 class="gemini-hero-title">What can I help you make or learn today?</h1>
+          </div>
+
+          <!-- Compact 2-Tab Studio Launch Bar (Autonomous 3D Lab | Model Advisor) -->
+          <div class="home-studio-dock" id="homeStudioDock">
+            <div class="home-dock-bar">
+              <div class="home-dock-tabs" role="tablist">
+                <button type="button" class="home-dock-tab active" id="homeTabCad" data-home-tab="cad" role="tab" aria-selected="true">🧊 Autonomous 3D Lab</button>
+                <button type="button" class="home-dock-tab" id="homeTabAdvisor" data-home-tab="advisor" role="tab" aria-selected="false">✦ Model Advisor</button>
+              </div>
+              <div class="home-dock-tools" id="homeCadTools">
+                <select id="cadQuickEngine" class="compact-select" title="Preferred 3D CAD Engine">
+                  <option value="freecad">FreeCAD</option>
+                  <option value="blender">Blender</option>
+                </select>
+                <button type="button" class="tiny-btn" id="openCadLabQuickBtn" title="Open Multi-Iteration 3D Lab Queue">Queue ↗</button>
+              </div>
+              <div class="home-dock-tools hidden" id="homeAdvisorTools">
+                <button type="button" class="tiny-btn" id="advisorKeyToggleBtn" title="Optional: connect a Gemini API key">Gemini Key</button>
+              </div>
+            </div>
+
+            <!-- Panel 1: Autonomous 3D Design Lab -->
+            <div class="home-dock-panel" id="cadHeroCard">
+              <div class="cad-hero-input-row">
+                <textarea id="cadQuickInput" class="form-input cad-quick-textarea" rows="1" placeholder="Describe a 3D part — Gemma asks for mm dimensions &amp; tolerances first, then builds it…"></textarea>
+                <button type="button" class="primary-btn cad-go-btn" id="cadQuickGoBtn">Start 3D Design →</button>
+              </div>
+            </div>
+
+            <!-- Panel 2: Model Advisor -->
+            <div class="home-dock-panel hidden" id="advisorCard">
+              <div class="advisor-key-row hidden" id="advisorKeyRow">
+                <input type="password" id="advisorKeyInput" class="form-input" placeholder="Optional Google AI Studio / Gemini API key (leave blank for instant local router)…" />
+                <button class="pill-btn small active" id="advisorKeySaveBtn">Save Key</button>
+              </div>
+              <div class="advisor-input-row">
+                <input type="text" id="advisorInput" class="form-input" placeholder="Describe any task — I'll pick the best Gemma model &amp; preset…" autocomplete="off" />
+                <button class="icon-btn voice-btn" id="advisorVoiceBtn" title="Speak your task with native Voice"></button>
+                <button class="primary-btn advisor-go-btn" id="advisorGoBtn">Find Best Model</button>
+              </div>
+              <div class="advisor-result hidden" id="advisorResult"></div>
+            </div>
+          </div>
+
+          <div class="home-shortcuts-grid" id="homeShortcutsGrid" aria-label="Customizable 1-Click Shortcuts"></div>
+        </div>
+
+        <div class="messages-container" id="messagesContainer"></div>
+      </section>
+
+      <!-- Gemini-Style Floating Composer -->
+      <footer class="composer-wrap">
+        <!-- Slash-Command Popover -->
+        <div class="slash-popover hidden" id="slashPopover"></div>
+
+        <!-- On-the-Fly Live Parameter Tuning Bar -->
+        <div class="live-tune-bar hidden" id="liveTuneBar">
+          <div class="tune-head">
+            <div class="tune-title">
+              <strong>Live Tuning</strong>
+              <div class="preset-group" id="tunePresets">
+                <button class="preset-btn fast" data-preset="fast" title="Fastest responses, lowest RAM, Thinking Off">⚡ Fast</button>
+                <button class="preset-btn balanced" data-preset="balanced" title="Best everyday balance for your hardware">⚖️ Balanced</button>
+                <button class="preset-btn deep" data-preset="deep" title="Slower, deeper reasoning & bigger memory window">🧠 Deep Think</button>
+                <button class="preset-btn precise" data-preset="precise" title="Low randomness — best for code, FreeCAD scripts & exact facts">🎯 Precise</button>
+              </div>
+            </div>
+            <div class="tune-actions">
+              <button class="pill-btn small active" id="tuneCalibrateBtn" title="Scan live CPU/RAM/GPU and set optimal parameters">⚡ Auto-Calibrate HW</button>
+              <button class="tiny-btn" id="closeTuneBarBtn" title="Hide (Alt+T)">✕</button>
+            </div>
+          </div>
+
+          <div class="tune-legend">
+            <span><i class="dot fast"></i>Faster / Lighter</span>
+            <span><i class="dot precise"></i>Precise / Factual</span>
+            <span><i class="dot balanced"></i>Balanced / Deeper</span>
+            <span><i class="dot heavy"></i>Slower / Heavy RAM or Wild</span>
+            <span class="muted" id="tuneHwBadge">Auto-saved per model</span>
+          </div>
+
+          <div class="tune-grid">
+            <label title="How much conversation history Gemma remembers at once.">
+              <span class="param-label">Context Window <em class="impact-pill" id="impCtx"></em></span>
+              <select id="tuneCtxSelect">
+                <option value="2048">2K · Fastest / Tiny RAM</option>
+                <option value="4096">4K · Fast / Light RAM</option>
+                <option value="8192">8K · Sweet Spot (16GB)</option>
+                <option value="16384">16K · Long Chat (Slower)</option>
+                <option value="32768">32K · Heavy RAM</option>
+                <option value="65536">64K · Very Heavy RAM</option>
+                <option value="131072">128K · Max Context</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </label>
+            <label id="tuneCtxCustomWrap" class="hidden">
+              <span class="param-label">Custom Ctx</span>
+              <input type="number" id="tuneCtxCustom" min="512" max="262144" step="512" placeholder="8192" />
+            </label>
+            <label title="CPU cores used for inference.">
+              <span class="param-label">CPU Threads <em class="impact-pill" id="impThreads"></em></span>
+              <input type="number" id="tuneThreads" min="1" max="64" placeholder="Auto" />
+            </label>
+            <label title="Prompt tokens processed per step.">
+              <span class="param-label">Batch Size <em class="impact-pill" id="impBatch"></em></span>
+              <input type="number" id="tuneBatch" min="32" max="2048" step="32" placeholder="Auto" />
+            </label>
+            <label class="range-cell" title="Low = exact/code; Mid = natural chat; High = creative/wild.">
+              <span class="param-label">Temperature (<strong id="tuneTempVal">0.70</strong>) <em class="impact-pill" id="impTemp"></em></span>
+              <input type="range" id="tuneTemp" min="0" max="1.5" step="0.05" value="0.7" />
+              <div class="range-scale"><span>🎯 Precise</span><span>⚖️ Natural</span><span>🎨 Wild</span></div>
+            </label>
+            <label><span class="param-label">Top-P <em class="impact-pill" id="impTopP"></em></span><input type="number" id="tuneTopP" min="0.05" max="1" step="0.05" placeholder="0.95" /></label>
+            <label><span class="param-label">Top-K <em class="impact-pill" id="impTopK"></em></span><input type="number" id="tuneTopK" min="1" max="200" step="1" placeholder="64" /></label>
+            <label><span class="param-label">Repeat Penalty <em class="impact-pill" id="impRepeat"></em></span><input type="number" id="tuneRepeat" min="0.8" max="2.0" step="0.05" placeholder="1.05" /></label>
+            <label><span class="param-label">Max Reply <em class="impact-pill" id="impMaxTok"></em></span><input type="number" id="tuneMaxTok" min="-1" max="32768" step="128" placeholder="-1 (∞)" /></label>
+            <label>
+              <span class="param-label">RAM Keep-Alive <em class="impact-pill" id="impKeep"></em></span>
+              <select id="tuneKeepAlive">
+                <option value="-1">Forever · Instant</option>
+                <option value="15m">15 min · Balanced</option>
+                <option value="5m">5 min · Saves RAM</option>
+                <option value="0">Unload (0) · Max Free RAM</option>
+              </select>
+            </label>
+            <label title="Auto uses your eGPU when plugged in; Full GPU offloads 100% to VRAM; Hybrid splits layers; CPU Only keeps eGPU free for Blender/FreeCAD/desktop.">
+              <span class="param-label">Compute / eGPU <em class="impact-pill" id="impCompute"></em></span>
+              <select id="tuneComputeMode">
+                <option value="auto">Auto · eGPU if plugged in</option>
+                <option value="gpu">Full eGPU / GPU Offload</option>
+                <option value="hybrid">Hybrid · Split GPU + CPU</option>
+                <option value="cpu">Onboard CPU Only (GPU free)</option>
+              </select>
+            </label>
+            <label><span class="param-label">Seed <em class="impact-pill" id="impSeed"></em></span><input type="number" id="tuneSeed" placeholder="Random" /></label>
+          </div>
+        </div>
+
+        <div class="attachment-strip hidden" id="attachmentStrip"></div>
+
+        <div class="voice-bar hidden" id="voiceBar">
+          <div class="voice-indicator">
+            <span class="rec-dot"></span>
+            <span id="voiceStatusLabel">Listening via Google Speech…</span>
+            <span class="voice-interim" id="voiceInterimText"></span>
+          </div>
+          <canvas id="voiceWaveform" width="160" height="26"></canvas>
+          <button class="pill-btn danger" id="stopVoiceBtn">Done</button>
+        </div>
+
+        <div class="composer-box gemini-composer" id="composerBox">
+          <input type="file" id="attachFileInput" multiple class="hidden" />
+          <button class="icon-btn" id="attachImageBtn" title="Attach any file: Images, 3D/CAD (.stl, .obj, .3mf, .scad, .gcode), Docs (.pdf, .docx, .md, .txt), Data (.json, .csv, .xlsx), Code, or Archives">
+            <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" stroke-width="2.2">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+          </button>
+
+          <textarea id="promptInput" rows="1" placeholder="Ask anything, paste code, or describe a 3D part in mm…"></textarea>
+
+          <div class="agent-mode-switch hidden" id="composerAgentToggle" role="group" aria-label="Quick Chat, Deep Agent, or Builder Mode">
+            <button type="button" class="agent-seg active" data-mode="quick" title="Quick Chat: fastest direct responses, Thinking OFF, zero tool bloat">⚡ Quick</button>
+            <button type="button" class="agent-seg" data-mode="agent" title="Deep Agent (Action Mode L1-L3): prices, deals, tickets, bookings, live JS pages & mandatory purchase gate">🤖 Deep Agent</button>
+            <button type="button" class="agent-seg" data-mode="builder" title="Builder Mode: software, 3D design, engineering, and home mock-ups">🛠️ Builder</button>
+          </div>
+          <div class="builder-subtabs hidden" id="builderSubtabs" role="group" aria-label="Builder Focus">
+            <button type="button" class="builder-sub active" data-submode="software">Software</button>
+            <button type="button" class="builder-sub" data-submode="cad_3d">3D Design</button>
+            <button type="button" class="builder-sub" data-submode="engineering">Engineering</button>
+            <button type="button" class="builder-sub" data-submode="home_mockup">Home Mock-Up</button>
+          </div>
+
+          <button class="icon-btn" id="openCompareBtn" title="Side-by-Side Split Compare (Gemma vs. Gemini)">⚖️</button>
+          <button class="icon-btn voice-btn" id="voiceBtn" title="Native Google Voice Recognition (Alt+V)"></button>
+          <button class="send-btn" id="sendBtn" title="Send message (Enter)"></button>
+          <button type="button" class="stop-btn hidden" id="stopBtn" title="Stop generation / Deep Agent (Esc)" aria-label="Stop current prompt">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
+            <span>Stop</span>
+          </button>
+        </div>
+
+        <div class="composer-meta">
+          <div class="meta-left">
+            <button type="button" class="tips-trigger-btn" id="openTipsBtn" title="Quick tips, keyboard shortcuts &amp; slash commands">💡 Tips &amp; Shortcuts</button>
+            <span class="ctx-meter hidden" id="ctxMeter" title="Estimated tokens used vs your active Context Window"></span>
+          </div>
+          <div class="meta-right">
+            <label class="inline-check" title="Automatically send your message as soon as you finish speaking"><input type="checkbox" id="voiceAutoSend" /><span>Auto-send voice</span></label>
+            <label class="inline-check" title="Automatically read Gemma's replies aloud"><input type="checkbox" id="ttsAutoRead" /><span>Read aloud</span></label>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Command Palette (Ctrl+K) -->
+  <div class="modal-backdrop hidden" id="cmdPaletteBackdrop">
+    <div class="cmd-palette" role="dialog" aria-label="Command Palette">
+      <input type="text" id="cmdPaletteInput" class="cmd-input" placeholder="Jump to Gemma model, theme, chat, or action…" autocomplete="off" />
+      <div class="cmd-list" id="cmdPaletteList"></div>
+    </div>
+  </div>
+
+  <!-- Per-Model Settings, Feature Flips, Backup & Hardware Optimizer Drawer -->
+  <div class="drawer-backdrop hidden" id="settingsBackdrop">
+    <div class="drawer" role="dialog" aria-label="Model Settings">
+      <div class="drawer-header">
+        <div>
+          <h2 id="settingsModelTitle">Model Settings</h2>
+          <p class="muted" id="settingsModelSub">Saved independently for this Gemma model</p>
+        </div>
+        <button class="icon-btn" id="closeSettingsBtn">&times;</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="settings-section">
+          <h3>Detected Capabilities</h3>
+          <div class="cap-detail-grid" id="settingsCapGrid"></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-head-row">
+            <div>
+              <h3>Hardware Auto-Calibrator</h3>
+              <p class="muted">Scans CPU, RAM &amp; GPU to keep speed high without swapping.</p>
+            </div>
+            <label class="switch"><input type="checkbox" id="autoOptimizeToggle" checked /><span class="slider"></span></label>
+          </div>
+          <div class="hw-box" id="hwPresetSummary">Detecting hardware…</div>
+          <div class="flex-row mt-8">
+            <button class="pill-btn active" id="drawerCalibrateOneBtn">⚡ Calibrate This Model</button>
+            <button class="pill-btn" id="drawerCalibrateAllBtn">Calibrate All Installed</button>
+          </div>
+          <div class="hw-inputs">
+            <label>CPU Threads <em class="impact-pill" id="dImpThreads"></em><input type="number" id="settingsNumThread" min="1" max="64" placeholder="Auto" /></label>
+            <label>Context (num_ctx) <em class="impact-pill" id="dImpCtx"></em><input type="number" id="settingsNumCtx" min="512" max="262144" step="512" placeholder="Auto" /></label>
+            <label>Batch Size <em class="impact-pill" id="dImpBatch"></em><input type="number" id="settingsNumBatch" min="32" max="2048" step="32" placeholder="Auto" /></label>
+            <label>RAM Keep-Alive
+              <select id="settingsKeepAlive" class="form-input">
+                <option value="-1">Forever · Instant replies</option>
+                <option value="15m">15 min · Balanced</option>
+                <option value="5m">5 min · Saves RAM</option>
+                <option value="0">Unload (0) · Max free RAM</option>
+              </select>
+            </label>
+            <label>Compute / eGPU Offload
+              <select id="settingsComputeMode" class="form-input">
+                <option value="auto">Auto (Use eGPU if plugged in)</option>
+                <option value="gpu">Full eGPU / GPU Offload (Max Speed)</option>
+                <option value="hybrid">Hybrid Split (GPU + CPU Balanced)</option>
+                <option value="cpu">Onboard CPU Only (Keep GPU Free)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="toggle-stack mt-10">
+            <div class="section-head-row">
+              <div><strong class="sub-label">System Turbo Boost (Auto-Reverts on Close)</strong><p class="muted" id="boostDrawerStatus">Apply selected boost level automatically on launch.</p></div>
+              <label class="switch" title="Auto-apply your chosen Boost level when Gemma Studio opens"><input type="checkbox" id="boostAutoToggle" checked /><span class="slider"></span></label>
+            </div>
+            <div class="boost-slider-card">
+              <div class="section-head-row">
+                <strong class="sub-label">Boost Level</strong>
+                <span class="ram-fit good" id="boostLevelBadge">L1 · Light</span>
+              </div>
+              <input type="range" id="boostLevelSlider" class="boost-slider" min="0" max="3" step="1" value="1" />
+              <div class="boost-ticks">
+                <span>0 Off</span><span>1 Light</span><span>2 Balanced</span><span>3 Max</span>
+              </div>
+              <div class="boost-level-list mt-8">
+                <button type="button" class="boost-lvl-row" data-boost-lvl="0"><strong>0 · Off</strong><span>Normal desktop — nothing changed.</span></button>
+                <button type="button" class="boost-lvl-row active" data-boost-lvl="1"><strong>1 · Light</strong><span>Animations OFF · SyncThing &amp; Tailscale stay ON.</span></button>
+                <button type="button" class="boost-lvl-row" data-boost-lvl="2"><strong>2 · Balanced</strong><span>+ Performance power &amp; pauses GNOME indexers · SyncThing ON.</span></button>
+                <button type="button" class="boost-lvl-row" data-boost-lvl="3"><strong>3 · Maximum</strong><span>+ Pauses SyncThing while open · Tailscale, SSH &amp; fans stay ON.</span></button>
+              </div>
+            </div>
+
+            <div class="section-head-row mt-8">
+              <div>
+                <strong class="sub-label">ZRAM 8 GB Swap Safety Net (Temporary)</strong>
+                <p class="muted" id="zramStatusText">Compressed RAM cushion for larger models (reverts on toggle-off or reboot).</p>
+              </div>
+              <label class="switch" title="Temporarily expand /dev/zram0 to 8 GB (prompts via native GNOME pkexec dialog)"><input type="checkbox" id="zramToggle" /><span class="slider"></span></label>
+            </div>
+            <details class="setup-guide-details mt-4">
+              <summary>What is the ZRAM Swap Safety Net &amp; how does it work?</summary>
+              <ul class="setup-steps">
+                <li><strong>What it does:</strong> Instead of writing slow swap files to your SSD, Linux compresses inactive memory right inside RAM using fast <code>zstd</code> compression (~2.5×–3× smaller).</li>
+                <li><strong>Why flip it ON:</strong> Expanding <code>/dev/zram0</code> to 8 GB gives a 16 GB machine extra breathing room if you test a larger model (9B+) or run FreeCAD + Gemma together—preventing freezes or out-of-memory crashes.</li>
+                <li><strong>100% temporary &amp; safe:</strong> Never wears your SSD and never edits system boot files—flipping it OFF (or rebooting) immediately restores your original ZRAM size.</li>
+              </ul>
+            </details>
+
+            <div class="section-head-row mt-8">
+              <div>
+                <strong class="sub-label">Tailscale Remote Access</strong>
+                <p class="muted" id="tailscaleStatusText">Access Gemma Studio from your phone or handheld over your private Tailscale mesh.</p>
+                <div class="flex-row mt-4">
+                  <code id="tailscaleUrlCode" style="font-size:11.5px;">http://100.x.x.x:8420</code>
+                  <button type="button" class="tiny-btn" id="copyTailscaleUrlBtn" title="Copy Tailscale URL">Copy URL</button>
+                </div>
+              </div>
+              <label class="switch" title="Bind Gemma Studio so your Tailscale devices can connect privately"><input type="checkbox" id="tailscaleToggle" /><span class="slider"></span></label>
+            </div>
+
+            <div class="section-head-row mt-8" style="align-items:flex-start;">
+              <div style="width:100%;">
+                <div style="border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--bg-elev,rgba(255,255,255,0.03));">
+                  <div class="section-head-row" style="margin-bottom:6px;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <strong class="sub-label">Software Updates</strong>
+                      <span class="chip" id="updateStatusPill" style="font-size:10px;">Ready</span>
+                    </div>
+                    <span class="chip" id="updateCurrentVer">v9.0.0</span>
+                  </div>
+                  <p class="muted" id="updateStatusText" style="font-size:12px;margin-bottom:8px;">Connect a GitHub Releases API URL or update-manifest.json for 1-click updates.</p>
+                  <div class="flex-row mt-4" style="gap:6px;">
+                    <input type="url" id="updateFeedUrlInput" placeholder="https://api.github.com/repos/USER/REPO/releases/latest" style="flex:1;min-width:0;font-size:12px;" />
+                    <button type="button" class="tiny-btn" id="saveUpdateFeedBtn" title="Save update feed URL">Save</button>
+                    <button type="button" class="tiny-btn" id="checkUpdatesBtn" title="Check online for a newer release">Check Updates</button>
+                  </div>
+                  <div id="updateNotesBox" class="hidden mt-6" style="font-size:11.5px;padding:8px 10px;border-radius:6px;background:rgba(2,132,199,0.08);border-left:3px solid var(--accent);white-space:pre-wrap;"></div>
+                  <div id="updateProgressWrap" class="hidden mt-6" style="height:6px;border-radius:99px;background:var(--border);overflow:hidden;">
+                    <div id="updateProgressBar" style="height:100%;width:0%;background:var(--accent);transition:width 0.3s ease;"></div>
+                  </div>
+                  <div class="flex-row mt-6" style="gap:8px;align-items:center;">
+                    <button type="button" class="tiny-btn hidden" id="applyUpdateBtn" style="background:var(--accent);color:#0b1219;font-weight:700;padding:6px 12px;">⬇ Download &amp; Install Update</button>
+                    <a id="updateReleaseLink" class="hidden" href="#" target="_blank" rel="noopener" style="font-size:11.5px;color:var(--accent);text-decoration:underline;">View on GitHub</a>
+                  </div>
+                  <details class="setup-guide mt-6">
+                    <summary>How to roll out updates via GitHub Releases</summary>
+                    <ul class="setup-steps">
+                      <li><strong>GitHub Releases:</strong> Upload <code>gemma-studio-v8.x.zip</code> (and optional <code>.sha256</code>) to a GitHub Release, then set <code>feed_url</code> to <code>https://api.github.com/repos/YOU/REPO/releases/latest</code> in <code>app/update_config.json</code> or above.</li>
+                      <li><strong>Self-Hosted JSON:</strong> Host <code>update-manifest.json</code> with <code>version</code>, <code>download_url</code>, <code>sha256</code>, and <code>notes</code>.</li>
+                    </ul>
+                  </details>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>Feature Flips &amp; Workspace</h3>
+          <div class="toggle-stack">
+            <div class="section-head-row">
+              <div><strong class="sub-label">Stream Responses</strong><p class="muted">ON = live typing · OFF = buffered full reply</p></div>
+              <label class="switch"><input type="checkbox" id="streamEnabledToggle" checked /><span class="slider"></span></label>
+            </div>
+            <div class="section-head-row">
+              <div><strong class="sub-label">Compact Chat Density</strong><p class="muted">Tighter message padding for power-user sessions</p></div>
+              <label class="switch"><input type="checkbox" id="compactModeToggle" /><span class="slider"></span></label>
+            </div>
+            <div class="section-head-row">
+              <div><strong class="sub-label">Performance Telemetry</strong><p class="muted">Shows TTFT, tok/s, token counts &amp; context meter</p></div>
+              <label class="switch"><input type="checkbox" id="telemetryToggle" checked /><span class="slider"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section" id="toolsSettingsSection">
+          <div class="section-head-row">
+            <div>
+              <h3>Tool Calling (Master)</h3>
+              <p class="muted" id="toolsSupportNote">OFF = faster pure-chat replies · ON = Gemma can run tools.</p>
+            </div>
+            <label class="switch"><input type="checkbox" id="modelToolsToggle" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-stack mt-8">
+            <div class="section-head-row">
+              <div><strong class="sub-label">Google Web Access</strong><p class="muted">Live Google Search &amp; Webpage Fetch</p></div>
+              <label class="switch"><input type="checkbox" id="modelWebToggle" /><span class="slider"></span></label>
+            </div>
+            <div class="section-head-row">
+              <div><strong class="sub-label">Google Workspace Suite</strong><p class="muted">Drive, Docs, Sheets, Gmail &amp; Calendar (on-demand)</p></div>
+              <label class="switch"><input type="checkbox" id="modelGoogleSuiteToggle" /><span class="slider"></span></label>
+            </div>
+            <div class="section-head-row">
+              <div><strong class="sub-label">3D CAD &amp; Design Tools</strong><p class="muted">FreeCAD, Blender, OrcaSlicer &amp; Tinkercad (on-demand)</p></div>
+              <label class="switch"><input type="checkbox" id="modelCadToggle" /><span class="slider"></span></label>
+            </div>
+            <div class="section-head-row">
+              <div><strong class="sub-label">Desktop &amp; Creative Software</strong><p class="muted">Creative media, Android/ADB, Git, Office/PDF, Sync &amp; all Linux apps</p></div>
+              <label class="switch"><input type="checkbox" id="modelDesktopAppsToggle" /><span class="slider"></span></label>
+            </div>
+          </div>
+          <div class="tools-checklist" id="toolsChecklist"></div>
+        </div>
+
+        <div class="settings-section hidden" id="agentModeSection">
+          <div class="section-head-row">
+            <div>
+              <h3>Quick Chat vs. Deep Agent Mode</h3>
+              <p class="muted" id="agentModeReason">Available only on agentic-capable 4B+ tool models.</p>
+            </div>
+            <label class="switch" title="OFF = Quick Response Chat · ON = Full Deep-Dive Agentic Mode (up to 25 autonomous steps)"><input type="checkbox" id="settingsAgentModeToggle" /><span class="slider"></span></label>
+          </div>
+          <p class="muted mt-6"><strong>Quick Chat:</strong> fast direct answers (Thinking OFF, lean context). <strong>Deep Agent:</strong> autonomous multi-step planning, deep reasoning, full enabled toolbelt, and up to 25 continuous tool rounds.</p>
+        </div>
+
+        <div class="settings-section" id="thinkingSettingsSection">
+          <div class="section-head-row">
+            <h3>Thinking Mode</h3>
+            <em class="impact-pill" id="dImpThink"></em>
+          </div>
+          <p class="muted">OFF = fastest direct answers · ON/High = slower, deeper step-by-step reasoning.</p>
+          <select id="settingsThinkingSelect" class="full-select"></select>
+        </div>
+
+        <div class="settings-section">
+          <h3>System Prompt (Optional)</h3>
+          <textarea id="settingsSystemPrompt" rows="3" class="full-textarea" placeholder="Leave blank to use the model's built-in prompt…"></textarea>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-head-row">
+            <h3>Sampling (Precision vs. Creativity)</h3>
+            <button class="pill-btn small" id="resetTempBtn">Reset Defaults</button>
+          </div>
+          <div class="temp-row">
+            <span class="muted">Temp: <strong id="tempValueLabel">Default</strong> <em class="impact-pill" id="dImpTemp"></em></span>
+            <input type="range" id="settingsTempRange" min="0" max="1.5" step="0.05" value="0.7" />
+          </div>
+          <div class="range-scale"><span>🎯 Precise / Code</span><span>⚖️ Balanced Chat</span><span>🎨 Creative / Wild</span></div>
+          <div class="hw-inputs">
+            <label>Top-P <input type="number" id="settingsTopP" min="0.05" max="1" step="0.05" placeholder="0.95" /></label>
+            <label>Top-K <input type="number" id="settingsTopK" min="1" max="200" placeholder="64" /></label>
+            <label>Repeat Penalty <input type="number" id="settingsRepeat" min="0.8" max="2.0" step="0.05" placeholder="1.05" /></label>
+            <label>Max Reply (-1 = ∞) <input type="number" id="settingsNumPredict" min="-1" max="32768" step="128" placeholder="-1" /></label>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>Backup &amp; Restore</h3>
+          <p class="muted">Export or restore all chats and per-model settings (or mirror directly to ~/Workspace for SyncThing).</p>
+          <div class="flex-row mt-8">
+            <button class="pill-btn small" id="backupExportBtn">Download Backup</button>
+            <button class="pill-btn small" id="backupSyncWsBtn">Sync to ~/Workspace</button>
+            <input type="file" id="backupImportInput" accept=".json" class="hidden" />
+            <button class="pill-btn small" id="backupImportBtn">Restore Backup</button>
+            <button class="pill-btn small" id="dbOptimizeBtn" title="Checkpoint SQLite WAL &amp; optimize database">Compact DB</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>Google Voice Language</h3>
+          <select id="voiceLangSelect" class="full-select">
+            <option value="en-US">English (US)</option>
+            <option value="en-GB">English (UK)</option>
+            <option value="es-US">Spanish (US)</option>
+            <option value="fr-FR">French</option>
+            <option value="de-DE">German</option>
+            <option value="it-IT">Italian</option>
+            <option value="ja-JP">Japanese</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button class="primary-btn" id="saveSettingsBtn">Save Model Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Integrations & Autonomous 3D Design Lab Modal -->
+  <div class="modal-backdrop hidden" id="integrationsBackdrop">
+    <div class="modal" role="dialog" aria-label="Apps, Tools & Accounts">
+      <div class="modal-header">
+        <div>
+          <h2>Apps, Tools &amp; Accounts</h2>
+          <p class="muted">Unified Linux apps, 3D CAD, email &amp; cloud integrations</p>
+        </div>
+        <button class="icon-btn" id="closeIntegrationsBtn">&times;</button>
+      </div>
+
+      <div class="modal-tabs" id="integrationsTabs">
+        <button class="tab-btn active" data-itab="apps">Apps &amp; Tools</button>
+        <button class="tab-btn" data-itab="accounts">Accounts &amp; Cloud</button>
+        <button class="tab-btn" data-itab="lab">3D Lab Queue</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- TAB 1: UNIFIED APPS & TOOLS (All Installed, 3D CAD, Creative, Dev, Office, Sync/GSConnect) -->
+        <div id="itab-apps">
+          <div class="apps-toolbar">
+            <input type="text" id="appsFilterInput" class="form-input" placeholder="Search apps &amp; tools (e.g. GSConnect, FreeCAD, GIMP)…" autocomplete="off" />
+            <button class="pill-btn small" id="rescanAppsBtn" title="Rescan installed Linux apps, Flatpaks &amp; extensions">Rescan</button>
+          </div>
+          <div class="apps-cat-pills" id="appsCatPills">
+            <button type="button" class="pill-btn small active" data-appcat="All">All</button>
+            <button type="button" class="pill-btn small" data-appcat="Installed">Installed</button>
+            <button type="button" class="pill-btn small" data-appcat="3D CAD & Printing">3D CAD</button>
+            <button type="button" class="pill-btn small" data-appcat="Creative & Media">Creative</button>
+            <button type="button" class="pill-btn small" data-appcat="Dev & Android">Dev</button>
+            <button type="button" class="pill-btn small" data-appcat="Office & PDF">Office</button>
+            <button type="button" class="pill-btn small" data-appcat="Sync, Remote & Bench">Sync &amp; Bench</button>
+          </div>
+          <div class="muted mt-6 mb-10" id="desktopAppsSummary" style="font-size:12px;">Scanning installed apps…</div>
+          <div class="apps-grid" id="desktopCuratedContainer"></div>
+
+          <details class="setup-guide-details mt-14">
+            <summary>All Other Discovered Linux Apps (<span id="allAppsCount">0</span>)</summary>
+            <div class="mt-8">
+              <input type="text" id="desktopAppSearch" class="form-input" placeholder="Filter all .desktop, Flatpak &amp; Snap apps…" autocomplete="off" />
+              <div class="all-apps-list mt-8" id="desktopAllAppsList"></div>
+            </div>
+          </details>
+        </div>
+
+        <!-- TAB 2: ACCOUNTS & CLOUD (Gemini API + Multi-Inbox Email + Google Workspace) -->
+        <div id="itab-accounts" class="hidden">
+          <!-- Unified Saved API Keys & Active Tokens (Remember, View, Copy & Refresh) -->
+          <div class="info-card mt-0 mb-14 key-vault-card">
+            <div class="section-head-row">
+              <div>
+                <strong class="card-title">🔑 Saved API Keys &amp; Active Tokens (<span id="savedKeysCount">0</span>)</strong>
+                <div class="muted" style="font-size:11.5px;">All remembered keys stored locally (<code>0600</code>). Show, copy into other apps, or refresh/verify anytime.</div>
+              </div>
+              <button type="button" class="pill-btn small" id="refreshAllKeysBtn" title="Refresh OAuth tokens and verify all saved API keys">🔄 Refresh All</button>
+            </div>
+            <div class="saved-keys-list mt-8" id="savedKeysList"></div>
+          </div>
+          <!-- Gemini API & Vault -->
+          <div class="info-card mb-14">
+            <div class="section-head-row">
+              <strong class="card-title">Gemini API Key &amp; Vault (<span id="geminiVaultCount">0</span>)</strong>
+              <button class="pill-btn small" id="geminiSyncInboxBtn" title="Scan ~/Workspace/Gemini_Inbox for new synced files">Sync Inbox</button>
+            </div>
+            <div class="flex-row mt-8">
+              <input type="password" id="geminiCloudKeyInput" class="form-input" placeholder="Paste Google AI Studio / Gemini API Key (AIza…)…" autocomplete="off" />
+              <button class="pill-btn active" id="geminiCloudKeySaveBtn">Save Key</button>
+            </div>
+            <details class="setup-guide-details mt-8">
+              <summary>Import Gemini Chats &amp; API Key Guide</summary>
+              <div class="flex-row mt-8">
+                <input type="text" id="geminiShareUrlInput" class="form-input" placeholder="Paste Gemini share link (https://g.co/gemini/share/…)…" autocomplete="off" />
+                <button class="pill-btn small active" id="geminiImportUrlBtn">Import</button>
+              </div>
+              <div class="mt-8">
+                <input type="text" id="geminiPasteTitle" class="form-input" placeholder="Optional title for pasted chat…" autocomplete="off" />
+                <textarea id="geminiPasteContent" rows="2" class="full-textarea mt-6" placeholder="Paste Gemini chat text / notes…"></textarea>
+                <div class="flex-row mt-6">
+                  <button class="pill-btn small active" id="geminiImportTextBtn">Save to Vault</button>
+                  <input type="file" id="geminiFileInput" accept=".md,.txt,.html,.htm,.json,.csv,.pdf,.docx,.stl,*/*" class="hidden" />
+                  <button class="pill-btn small" id="geminiImportFileBtn">Upload File</button>
+                  <button class="pill-btn small" id="geminiLoadDocsBtn">Pull Google Docs</button>
+                </div>
+              </div>
+              <div class="all-apps-list mt-8 hidden" id="geminiDriveDocsList"></div>
+              <div class="flex-row mt-8" style="justify-content:space-between;">
+                <span class="muted">Sync: <code id="geminiInboxPath">~/Workspace/Gemini_Inbox</code></span>
+                <input type="text" id="geminiVaultSearch" class="form-input" style="max-width:190px;" placeholder="Search vault…" autocomplete="off" />
+              </div>
+              <div class="all-apps-list mt-6" id="geminiVaultList"></div>
+              <ol class="setup-steps mt-8">
+                <li>Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> (stored locally with <code>0600</code> permissions).</li>
+              </ol>
+            </details>
+          </div>
+
+          <!-- Multi-Inbox Email Accounts -->
+          <div class="info-card mb-14">
+            <div class="section-head-row">
+              <strong class="card-title">Linked Email Accounts (Hotmail, Gmail, Yahoo, iCloud &amp; Business)</strong>
+              <button type="button" class="pill-btn small" id="scanAllMailSubsBtn">🧹 Scan Subscriptions</button>
+            </div>
+            <div class="lab-grid mt-8">
+              <div>
+                <label class="muted">Provider</label>
+                <select id="mailProviderSelect" class="form-input">
+                  <option value="hotmail">Hotmail / Outlook / Live</option>
+                  <option value="gmail">Gmail (App Password)</option>
+                  <option value="yahoo">Yahoo Mail</option>
+                  <option value="icloud">iCloud Mail</option>
+                  <option value="zoho">Zoho Mail</option>
+                  <option value="fastmail">Fastmail</option>
+                  <option value="proton">Proton Mail Bridge</option>
+                  <option value="custom">Custom Business IMAP</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted">Label</label>
+                <input type="text" id="mailLabelInput" class="form-input" placeholder="Personal / Business" />
+              </div>
+              <div>
+                <label class="muted">Email Address</label>
+                <input type="email" id="mailEmailInput" class="form-input" placeholder="you@hotmail.com" />
+              </div>
+            </div>
+            <div class="lab-grid mt-8">
+              <div>
+                <label class="muted">App Password</label>
+                <input type="password" id="mailPasswordInput" class="form-input" placeholder="16-char App Password" />
+              </div>
+              <div>
+                <label class="muted">IMAP Host : Port</label>
+                <div class="flex-row" style="gap:6px;">
+                  <input type="text" id="mailImapHost" class="form-input" value="outlook.office365.com" style="flex:1;" />
+                  <input type="number" id="mailImapPort" class="form-input" value="993" style="width:74px;" />
+                </div>
+              </div>
+              <div>
+                <label class="muted">SMTP Host : Port</label>
+                <div class="flex-row" style="gap:6px;">
+                  <input type="text" id="mailSmtpHost" class="form-input" value="smtp-mail.outlook.com" style="flex:1;" />
+                  <input type="number" id="mailSmtpPort" class="form-input" value="587" style="width:74px;" />
+                </div>
+              </div>
+            </div>
+            <div class="flex-row mt-8" style="gap:8px;">
+              <button type="button" class="primary-btn" id="saveMailAccountBtn" style="width:auto;">Test &amp; Link Account</button>
+            </div>
+            <details class="setup-guide-details mt-8">
+              <summary>Where to get an App Password</summary>
+              <ul class="setup-steps">
+                <li><strong>Hotmail / Outlook:</strong> <code>account.microsoft.com/security</code> → Advanced security options → Create a new app password.</li>
+                <li><strong>Gmail:</strong> <code>myaccount.google.com/apppasswords</code> → create one for <em>Gemma Studio</em>.</li>
+                <li><strong>Yahoo / iCloud:</strong> Account Security → Generate App-Specific Password.</li>
+              </ul>
+            </details>
+            <div class="jobs-list mt-10" id="mailAccountsList"></div>
+          </div>
+
+          <!-- Google Workspace OAuth -->
+          <div class="info-card">
+            <div class="section-head-row">
+              <div>
+                <strong class="card-title">Google Workspace (Drive, Docs, Sheets, Calendar)</strong>
+                <div class="muted" id="googleStatusText">Checking status…</div>
+              </div>
+              <span class="ram-fit" id="googleStatusBadge">Checking</span>
+            </div>
+            <div class="flex-row mt-10">
+              <input type="file" id="googleCredsInput" accept=".json" class="hidden" />
+              <button class="pill-btn small" id="uploadGoogleCredsBtn">1. Upload credentials.json</button>
+              <button class="pill-btn small active" id="connectGoogleBtn">2. Connect Google</button>
+              <button class="pill-btn small danger hidden" id="disconnectGoogleBtn">Disconnect</button>
+            </div>
+            <details class="setup-guide-details mt-8">
+              <summary>Google OAuth Desktop Setup (Free)</summary>
+              <ol class="setup-steps">
+                <li>In <strong>console.cloud.google.com</strong>, enable Drive, Docs, Sheets, Gmail &amp; Calendar APIs.</li>
+                <li>Create an <strong>OAuth Client ID → Desktop app</strong>, download <code>credentials.json</code>, upload above, and click <strong>Connect Google</strong>.</li>
+              </ol>
+            </details>
+          </div>
+
+          <!-- Gaming & Media Accounts (Steam, RetroAchievements, SteamGridDB, Xbox, GeForce NOW, Nintendo, PSN) -->
+          <div class="info-card mt-14">
+            <div class="section-head-row">
+              <strong class="card-title">Gaming Accounts, Achievements &amp; Live Deals</strong>
+              <button type="button" class="pill-btn small" id="gamingGetKeyBtn" title="Open the official API key page in your browser">Get Key ↗</button>
+            </div>
+            <div class="lab-grid mt-8">
+              <div>
+                <label class="muted">Service</label>
+                <select id="gamingProviderSelect" class="form-input">
+                  <option value="steam">Steam</option>
+                  <option value="retroachievements">RetroAchievements</option>
+                  <option value="steamgriddb">SteamGridDB (Box Art)</option>
+                  <option value="xbox">Xbox Live (OpenXBL)</option>
+                  <option value="itad">IsThereAnyDeal (Sales)</option>
+                  <option value="geforcenow">GeForce NOW (No Key)</option>
+                  <option value="nintendo">Nintendo Switch Online</option>
+                  <option value="playstation">PlayStation Network</option>
+                </select>
+              </div>
+              <div id="gamingKeyWrap">
+                <label class="muted">API Key</label>
+                <div class="flex-row" style="gap:4px;">
+                  <input type="password" id="gamingKeyInput" class="form-input" placeholder="Paste API key…" autocomplete="off" style="flex:1;" />
+                  <button type="button" class="tiny-btn" id="gamingPasteKeyBtn" title="Paste API key from clipboard">Paste</button>
+                </div>
+              </div>
+              <div id="gamingSecWrap">
+                <label class="muted" id="gamingSecLabel">SteamID64 or Vanity Name</label>
+                <input type="text" id="gamingSecInput" class="form-input" placeholder="76561198... or custom URL name" autocomplete="off" />
+              </div>
+            </div>
+            <div class="flex-row mt-8" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+              <span class="muted" id="gamingProviderHint" style="font-size:11.5px;">Owned games, playtime, achievements &amp; store prices.</span>
+              <button type="button" class="primary-btn" id="saveGamingServiceBtn" style="width:auto;">Test &amp; Link Service</button>
+            </div>
+            <div class="jobs-list mt-10" id="gamingServicesList"></div>
+          </div>
+
+          <!-- Custom API Vault (Connect Any Website) -->
+          <div class="info-card mt-14">
+            <div class="section-head-row">
+              <div>
+                <strong class="card-title">Connect Any Website (Custom API Vault)</strong>
+                <div class="muted" style="font-size:11.5px;">Pick a popular preset below or enter any website’s API URL &amp; key so Gemma can query it on demand.</div>
+              </div>
+              <button type="button" class="pill-btn small hidden" id="customApiGetKeyBtn" title="Open this website's API key page">Get Key ↗</button>
+            </div>
+
+            <div class="lab-grid mt-8">
+              <div>
+                <label class="muted">1. Quick Preset (or Custom)</label>
+                <select id="customApiPresetSelect" class="form-input">
+                  <option value="custom">Custom / Other Website…</option>
+                  <option value="github">GitHub (Repos &amp; Issues)</option>
+                  <option value="octoprint">OctoPrint (3D Printer)</option>
+                  <option value="homeassistant">Home Assistant (Smart Home)</option>
+                  <option value="tmdb">TMDB (Movies &amp; TV)</option>
+                  <option value="igdb">IGDB / Twitch (Games DB)</option>
+                  <option value="openweather">OpenWeather (Forecasts)</option>
+                  <option value="notion">Notion (Pages &amp; Notes)</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted">2. Website / Service Name</label>
+                <input type="text" id="customApiNameInput" class="form-input" placeholder="e.g. OctoPrint, GitHub, Discogs" />
+              </div>
+              <div>
+                <label class="muted">3. API Key / Token</label>
+                <div class="flex-row" style="gap:4px;">
+                  <input type="password" id="customApiKeyInput" class="form-input" placeholder="Paste API key…" autocomplete="off" style="flex:1;" />
+                  <button type="button" class="tiny-btn" id="customApiPasteKeyBtn" title="Paste API key from clipboard">Paste</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="lab-grid mt-8">
+              <div>
+                <label class="muted">API Base Address (URL)</label>
+                <input type="url" id="customApiBaseInput" class="form-input" placeholder="https://api.example.com" />
+              </div>
+              <div>
+                <label class="muted">How This Site Expects Your Key</label>
+                <select id="customApiAuthSelect" class="form-input">
+                  <option value="bearer">Standard Bearer Token (Most Sites)</option>
+                  <option value="header">Custom Header (e.g. X-API-Key)</option>
+                  <option value="query">URL Parameter (e.g. ?api_key=)</option>
+                  <option value="none">No Key Needed (Public API)</option>
+                </select>
+              </div>
+              <div id="customApiHeaderWrap" class="hidden">
+                <label class="muted" id="customApiHeaderLabel">Header / Param Name</label>
+                <input type="text" id="customApiHeaderInput" class="form-input" value="X-API-Key" />
+              </div>
+            </div>
+
+            <input type="hidden" id="customApiPortalInput" value="" />
+
+            <div class="flex-row mt-10" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+              <span class="muted" id="customApiHint" style="font-size:11.5px;">Tip: Pick a preset to auto-fill the URL &amp; auth format—then just paste your key.</span>
+              <button type="button" class="primary-btn" id="saveCustomApiBtn" style="width:auto;">Save Website Connection</button>
+            </div>
+
+            <details class="setup-guide-details mt-8">
+              <summary>How to connect any website in 30 seconds</summary>
+              <ol class="setup-steps">
+                <li><strong>Pick a preset</strong> above (or leave <em>Custom</em> and type any name you’ll ask Gemma about, like “OctoPrint” or “Discogs”).</li>
+                <li><strong>Get the API Key:</strong> Open the site’s <em>Settings → API / Developer</em> page (or click <strong>Get Key ↗</strong> for presets), create a key, and click <strong>Paste</strong>.</li>
+                <li><strong>API Base Address:</strong> Usually <code>https://api.sitename.com</code> (shown in the site’s API docs). Most modern sites use <strong>Standard Bearer Token</strong>.</li>
+                <li>Once saved, just ask Gemma naturally (e.g. <em>“Check my OctoPrint printer status”</em> or <em>“Search my GitHub repos”</em>).</li>
+              </ol>
+            </details>
+            <div class="jobs-list mt-10" id="customApisList"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: AUTONOMOUS 3D LAB QUEUE -->
+        <div id="itab-lab" class="hidden">
+          <div class="info-card mt-0 mb-14">
+            <div class="section-head-row">
+              <strong class="card-title">Autonomous Multi-Iteration 3D Design Run</strong>
+              <code id="cadWorkspacePath" style="font-size:11.5px;">~/Workspace/Gemma_CAD</code>
+            </div>
+            <div class="lab-grid mt-8">
+              <div><label class="muted">Project Name</label><input type="text" id="cadJobName" class="form-input" placeholder="e.g. esp32_bench_case" /></div>
+              <div><label class="muted">CAD Engine</label>
+                <select id="cadJobSoftware" class="form-input">
+                  <option value="freecad">FreeCAD (Parametric)</option>
+                  <option value="blender">Blender (Python Mesh)</option>
+                </select>
+              </div>
+              <div><label class="muted">Iterations (1–200)</label><input type="number" id="cadJobIters" class="form-input" value="12" min="1" max="200" /></div>
+            </div>
+            <div class="mt-8">
+              <label class="muted">Design Brief (dimensions, tolerances, mounting holes, features)</label>
+              <textarea id="cadJobBrief" rows="3" class="full-textarea" placeholder="Design a snap-fit enclosure with 2mm walls, M3 brass insert bosses, ventilation slots, and cable strain relief…"></textarea>
+            </div>
+            <div class="mt-10"><button class="primary-btn" id="startCadJobBtn">Start Autonomous 3D Design Run</button></div>
+          </div>
+          <h3 class="sub-heading">Active &amp; Recent Design Runs</h3>
+          <div class="jobs-list" id="cadJobsList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gemma Model Manager + Custom Modelfile Creator Modal -->
+  <div class="modal-backdrop hidden" id="modelsBackdrop">
+    <div class="modal" role="dialog" aria-label="Gemma Model Manager">
+      <div class="modal-header">
+        <div>
+          <h2>Gemma Model Manager</h2>
+          <p class="muted">Install, remove, or build custom tuned Gemma Modelfiles natively in Ollama</p>
+        </div>
+        <button class="icon-btn" id="closeModelsBtn">&times;</button>
+      </div>
+
+      <div class="modal-tabs" id="modelsTabs">
+        <button class="tab-btn active" data-tab="catalog">Install Gemma Models</button>
+        <button class="tab-btn" data-tab="installed">Installed (<span id="installedCount">0</span>)</button>
+        <button class="tab-btn" data-tab="create">Create Custom Gemma</button>
+      </div>
+
+      <div class="pull-progress-bar hidden" id="pullProgressWrap">
+        <div class="pull-progress-head"><strong id="pullModelName">Pulling…</strong><span id="pullStatusText">Starting…</span></div>
+        <div class="progress-track"><div class="progress-fill" id="pullProgressFill" style="width: 0%"></div></div>
+      </div>
+
+      <div class="modal-body">
+        <div id="catalogTab">
+          <div class="custom-pull-row">
+            <input type="text" id="customGemmaTag" placeholder="Pull any Gemma tag (e.g. gemma4:e4b, gemma3:4b, functiongemma:270m)…" />
+            <button class="primary-btn" id="customPullBtn">Pull Model</button>
+          </div>
+          <div class="catalog-grid" id="catalogGrid"></div>
+        </div>
+
+        <div id="installedTab" class="hidden"><div class="installed-list" id="installedList"></div></div>
+
+        <div id="createTab" class="hidden">
+          <div class="info-card mt-0">
+            <strong class="card-title">Build a Custom Tuned Gemma Clone (Native Ollama Modelfile)</strong>
+            <p class="muted mt-4">Bake your favorite system prompt, context cap, thread count, and temperature straight into a new Ollama Gemma tag (zero runtime overhead).</p>
+            <div class="hw-inputs mt-10">
+              <label>New Model Name <input type="text" id="cmName" class="form-input" placeholder="e.g. gemma4-cad" /></label>
+              <label>Base Gemma Model <select id="cmBase" class="form-input"></select></label>
+              <label>Context (num_ctx) <input type="number" id="cmCtx" class="form-input" value="8192" step="1024" /></label>
+              <label>Threads (num_thread) <input type="number" id="cmThreads" class="form-input" value="3" min="1" max="64" /></label>
+              <label>Temperature <input type="number" id="cmTemp" class="form-input" value="0.25" min="0" max="1.5" step="0.05" /></label>
+            </div>
+            <div class="mt-8">
+              <label class="muted">Baked-In System Prompt</label>
+              <textarea id="cmSystem" rows="4" class="full-textarea" placeholder="You are an expert FreeCAD & 3D printing engineer on Linux…"></textarea>
+            </div>
+            <div class="mt-10"><button class="primary-btn" id="cmCreateBtn">Create Custom Gemma Model</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Unobtrusive Help, Tools & Feature Guide Modal (F1 or ? button) -->
+  <div class="modal-backdrop hidden" id="helpBackdrop">
+    <div class="modal" role="dialog" aria-label="Gemma Studio Help & Feature Guide">
+      <div class="modal-header">
+        <div>
+          <h2>Gemma Studio Guide &amp; Tool Reference</h2>
+          <p class="muted">Quick reference for smart tools, Turbo Boost levels, eGPU modes &amp; Gemini API setup</p>
+        </div>
+        <button class="icon-btn" id="closeHelpBtn">&times;</button>
+      </div>
+
+      <div class="modal-tabs" id="helpTabs">
+        <button class="tab-btn active" data-htab="start">Quick Start</button>
+        <button class="tab-btn" data-htab="tools">All Tools (<span id="helpToolsCount">0</span>)</button>
+        <button class="tab-btn" data-htab="boost">Boost &amp; eGPU</button>
+        <button class="tab-btn" data-htab="api">Gemini API &amp; Shortcuts</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="htab-start">
+          <div class="info-card mt-0 mb-14">
+            <strong class="card-title">Zero-Preload Smart Tools (Just Ask Naturally)</strong>
+            <p class="muted mt-4">Gemma Studio keeps <strong>0 tools loaded</strong> on regular chats so local models stay at 100% speed. When your message needs a tool (like designing a 3D part, searching Drive, editing an image, or checking your phone via ADB), the router automatically detects it from plain English — you don't have to name "FreeCAD" or "Drive" — binds only the needed tools for that turn, and releases everything as soon as the task finishes.</p>
+          </div>
+          <div class="info-card mb-14">
+            <strong class="card-title">Local Gemma + Built-In Cloud Gemini (Shared Memory)</strong>
+            <p class="muted mt-4">Switch between local Ollama Gemma models and Cloud Gemini (2.5 Flash, 2.5 Pro, 3 Flash) right in the top model dropdown. Both share the same chat history, and local Gemma can consult Cloud Gemini (or vice versa) on demand.</p>
+          </div>
+          <div class="info-card">
+            <strong class="card-title">⚡ Quick Chat vs. 🤖 Deep Agent</strong>
+            <p class="muted mt-4">On capable 4B+ tool models (and Cloud Gemini), use the toggle inside the chat box to switch between <strong>Quick Chat</strong> (instant direct replies) and <strong>Deep Agent</strong> (up to 25 autonomous multi-step tool rounds with deep reasoning). Lightweight models automatically hide this toggle so they stay fast.</p>
+          </div>
+        </div>
+
+        <div id="htab-tools" class="hidden">
+          <div class="section-head-row mb-14">
+            <span class="muted">Just describe what you want in plain English — Gemma Studio loads only what's needed and cleans up right after.</span>
+            <input type="text" id="helpToolSearch" class="form-input" style="max-width:220px;" placeholder="Filter tools…" autocomplete="off" />
+          </div>
+          <div id="helpToolsList"></div>
+        </div>
+
+        <div id="htab-boost" class="hidden">
+          <div class="info-card mt-0 mb-14">
+            <strong class="card-title">System Turbo Boost Slider (Levels 0–3 · Auto-Reverts on Close)</strong>
+            <p class="muted mt-4">Click the <strong>Boost</strong> pill in the top bar (or open Settings) to slide between 4 levels on the fly. Every change reverses automatically the instant you close Gemma Studio.</p>
+            <ul class="setup-steps">
+              <li><strong>Level 0 — Off:</strong> Normal Linux desktop. Nothing touched.</li>
+              <li><strong>Level 1 — Light (Default):</strong> Turns off GNOME UI animations only. <strong>SyncThing, Tailscale &amp; all apps stay 100% ON.</strong></li>
+              <li><strong>Level 2 — Balanced:</strong> Animations OFF + Performance power profile + pauses GNOME file indexers (Tracker/LocalSearch). <strong>SyncThing &amp; Tailscale still stay 100% ON.</strong></li>
+              <li><strong>Level 3 — Maximum:</strong> Everything in Balanced + temporarily pauses SyncThing while Gemma Studio is open. Tailscale, SSH, Wi-Fi, audio &amp; fans are <em>never</em> touched at any level.</li>
+            </ul>
+          </div>
+          <div class="info-card">
+            <strong class="card-title">Compute / eGPU Offload Modes</strong>
+            <p class="muted mt-4">Found in <strong>⚡ Tune</strong> and <strong>Model Settings</strong>. Ready natively for AMD/NVIDIA eGPUs (including RX 7800 XT 16GB via Linux DRM sysfs):</p>
+            <ul class="setup-steps">
+              <li><strong>Auto:</strong> Uses your eGPU automatically when plugged in, or CPU when unplugged.</li>
+              <li><strong>Full eGPU / GPU Offload:</strong> Offloads 100% of model layers to VRAM for maximum token speed.</li>
+              <li><strong>Hybrid Split:</strong> Splits layers between GPU and CPU for oversized models.</li>
+              <li><strong>Onboard CPU Only:</strong> Keeps your eGPU 100% free for Blender, FreeCAD, or gaming while Gemma still runs on CPU.</li>
+            </ul>
+          </div>
+          <div class="info-card mt-12">
+            <strong class="card-title">ZRAM 8 GB Safety Net &amp; Tailscale Remote Access</strong>
+            <p class="muted mt-4">In <strong>Settings</strong>, you can flip on the temporary <strong>ZRAM 8 GB Swap Safety Net</strong> (compresses inactive RAM in-memory via <code>zstd</code> to prevent OOM freezes without touching your SSD; reverts on toggle-off or reboot) and toggle <strong>Tailscale Remote Access</strong> to reach Gemma Studio privately from your phone or handheld.</p>
+          </div>
+        </div>
+
+        <div id="htab-api" class="hidden">
+          <div class="info-card mt-0 mb-14">
+            <strong class="card-title">Gemini API Key Setup (Shareable Step-by-Step Guide)</strong>
+            <ol class="setup-steps">
+              <li>Visit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> and sign in with any Google account.</li>
+              <li>Click <strong>Create API key</strong> (free tier works out of the box — no credit card needed for standard personal limits).</li>
+              <li>In Gemma Studio, open <strong>Apps &amp; Tools → Accounts &amp; Cloud</strong>, paste your key (<code>AIza…</code>), and click <strong>Save API Key</strong>.</li>
+              <li><strong>Best practices:</strong> Keep your key private (Gemma Studio stores it locally with <code>0600</code> permissions). If you share Gemma Studio with a friend, they simply create and paste their own free key.</li>
+            </ol>
+          </div>
+          <div class="info-card mb-14">
+            <strong class="card-title">Keyboard Shortcuts</strong>
+            <ul class="setup-steps">
+              <li><code>Ctrl + K</code> — Command Palette (jump to any model, theme, chat, or action)</li>
+              <li><code>Ctrl + N</code> — New Chat</li>
+              <li><code>Alt + T</code> — Toggle Live Parameter Tuning Bar</li>
+              <li><code>Alt + V</code> — Native Google Voice Recognition</li>
+              <li><code>Alt + Z</code> — Focus / Zen Mode (hide sidebar &amp; topbar)</li>
+              <li><code>F1</code> — Open this Help &amp; Tool Guide</li>
+              <li><code>Esc</code> — Stop streaming / Close open dialog</li>
+            </ul>
+          </div>
+          <div class="info-card">
+            <strong class="card-title">Slash Commands (Type <code>/</code> in the chat box)</strong>
+            <p class="muted mt-4"><code>/fast</code>, <code>/deep</code>, <code>/precise</code>, <code>/cad</code>, <code>/code</code>, <code>/google</code>, <code>/apps</code> — quick shortcuts to switch presets or start specialized tasks.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Side-by-Side Split Compare Modal (Gemma vs. Gemini) -->
+  <div class="modal-backdrop hidden" id="compareBackdrop">
+    <div class="modal modal-wide" role="dialog" aria-label="Side-by-Side Model Compare">
+      <div class="modal-header">
+        <div>
+          <h2>Side-by-Side Split Compare</h2>
+          <p class="muted">Send one prompt to two models at once (e.g. Local Gemma vs. Cloud Gemini) and keep the winner</p>
+        </div>
+        <button class="icon-btn" id="closeCompareBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="compare-controls">
+          <label><span class="muted">Left Model</span><select id="compareLeftModel" class="form-input"></select></label>
+          <label><span class="muted">Right Model</span><select id="compareRightModel" class="form-input"></select></label>
+        </div>
+        <div class="mt-8">
+          <textarea id="comparePromptInput" rows="2" class="full-textarea" placeholder="Enter a prompt to compare both models side-by-side…"></textarea>
+          <div class="flex-row mt-8">
+            <button class="primary-btn" id="runCompareBtn" style="width:auto;padding:8px 18px;">Run Side-by-Side</button>
+            <span class="muted" id="compareStatus"></span>
+          </div>
+        </div>
+        <div class="compare-grid mt-12">
+          <div class="compare-col">
+            <div class="section-head-row">
+              <strong id="compareLeftTitle">Left Model</strong>
+              <span class="muted" id="compareLeftMetrics"></span>
+            </div>
+            <div class="compare-out md-body mt-8" id="compareLeftOut"><span class="muted">Ready.</span></div>
+            <button class="pill-btn small active mt-8 hidden" id="keepLeftBtn">Keep Left Reply in Chat →</button>
+          </div>
+          <div class="compare-col">
+            <div class="section-head-row">
+              <strong id="compareRightTitle">Right Model</strong>
+              <span class="muted" id="compareRightMetrics"></span>
+            </div>
+            <div class="compare-out md-body mt-8" id="compareRightOut"><span class="muted">Ready.</span></div>
+            <button class="pill-btn small active mt-8 hidden" id="keepRightBtn">Keep Right Reply in Chat →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Per-Project Workspace Pins Modal -->
+  <div class="modal-backdrop hidden" id="pinsBackdrop">
+    <div class="modal" role="dialog" aria-label="Per-Project Workspace Pins">
+      <div class="modal-header">
+        <div>
+          <h2>Per-Project Workspace Pins</h2>
+          <p class="muted">Pin a folder path and short context note to any chat tag — injected automatically into chats under that tag</p>
+        </div>
+        <button class="icon-btn" id="closePinsBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="pinsList" class="toggle-stack"></div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notif-drawer hidden" id="notifDrawer" aria-label="Notifications and Tool Installations">
+    <div class="notif-drawer-header">
+      <div class="notif-drawer-title">
+        <strong>Notifications &amp; Activity</strong>
+        <span class="notif-subtitle" id="notifSubtitle">All caught up</span>
+      </div>
+      <div class="notif-drawer-actions">
+        <button type="button" class="ghost-btn small-btn" id="notifMarkReadBtn" title="Mark all read">Mark read</button>
+        <button type="button" class="ghost-btn small-btn" id="notifClearBtn" title="Clear history">Clear</button>
+        <button type="button" class="icon-btn small-btn" id="notifCloseBtn" aria-label="Close notifications">×</button>
+      </div>
+    </div>
+    <div class="notif-drawer-body">
+      <section class="notif-section" id="notifJobsSection">
+        <div class="notif-section-head">
+          <span>Tool Installations</span>
+          <button type="button" class="ghost-btn small-btn" id="notifRescanBtn" title="Rescan installed desktop apps">Rescan Apps</button>
+        </div>
+        <div id="notifJobsList" class="notif-jobs-list">
+          <div class="notif-empty">No tool installs running right now.</div>
+        </div>
+      </section>
+      <section class="notif-section">
+        <div class="notif-section-head">
+          <span>Notification History</span>
+        </div>
+        <div id="notifHistoryList" class="notif-history-list">
+          <div class="notif-empty">No notifications yet.</div>
+        </div>
+      </section>
+    </div>
+  </aside>
+    <div class="first-run-banner hidden" id="firstRunBanner" role="status">
+    <span id="firstRunText">Setting up Gemma Studio…</span>
+    <div class="first-run-actions">
+      <button type="button" class="tiny-btn" id="firstRunOpenSettings">Open Settings</button>
+      <button type="button" class="tiny-btn" id="firstRunDismiss">Dismiss</button>
+    </div>
+  </div>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Long-Term Memory Manager Modal -->
+  <div class="modal-backdrop hidden" id="memoryBackdrop">
+    <div class="modal" role="dialog" aria-label="Long-Term Memory Manager">
+      <div class="modal-header">
+        <div>
+          <h2>🧠 Long-Term Memory</h2>
+          <p class="muted" style="font-size:12px;margin-top:2px;">Persistent facts, preferences &amp; project context injected automatically into capable models (4B+ Gemma &amp; Cloud Gemini).</p>
+        </div>
+        <button class="icon-btn" id="closeMemoryBtn" aria-label="Close Memory Manager">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="card-section" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:12px 14px;margin-bottom:12px;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
+            <input type="checkbox" id="memEnabledToggle" checked />
+            <span><strong>Enable Memory Injection</strong> <span class="muted">(4B+ Gemma &amp; Cloud Gemini)</span></span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
+            <input type="checkbox" id="memAutoCaptureToggle" checked />
+            <span><strong>Auto-Capture</strong> <span class="muted">("remember that…", "from now on…")</span></span>
+          </label>
+        </div>
+
+        <div class="card-section" style="padding:12px 14px;margin-bottom:12px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="memCategorySelect" class="compact-select" style="min-width:115px;">
+              <option value="fact">Fact</option>
+              <option value="preference">Preference</option>
+              <option value="profile">Profile</option>
+              <option value="hardware">Hardware</option>
+              <option value="project">Project</option>
+              <option value="rule">Rule</option>
+            </select>
+            <input type="text" id="memNewContent" placeholder="Add a fact or preference (e.g. Always use paste-proof Python heredocs)…" style="flex:1;min-width:200px;" />
+            <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" id="memNewPinned" /> Pin
+            </label>
+            <button type="button" class="pill-btn primary" id="memAddBtn">+ Save</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+          <input type="text" id="memSearchInput" placeholder="Search saved memories…" style="flex:1;" />
+          <span class="muted" id="memModalCount" style="font-size:12px;white-space:nowrap;">0 memories</span>
+        </div>
+
+        <div id="memoryList" class="memory-list"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- On-Demand Local Folder Indexer Modal -->
+  <div class="modal-backdrop hidden" id="foldersBackdrop">
+    <div class="modal" role="dialog" aria-label="Chat with a Folder (On-Demand Local Index)">
+      <div class="modal-header">
+        <div>
+          <h2>📁 Chat with a Folder</h2>
+          <p class="muted" style="font-size:12px;margin-top:2px;">Index manuals, code repos, or notes on demand (zero background daemon). Active folders are searched automatically by Gemma &amp; Gemini.</p>
+        </div>
+        <button class="icon-btn" id="closeFoldersBtn" aria-label="Close Folders">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="card-section" style="padding:12px 14px;margin-bottom:12px;">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="text" id="folderPathInput" placeholder="Folder path (e.g. ~/Documents/Manuals or ~/Workspace/my-project)…" style="flex:1;" />
+            <button type="button" class="pill-btn primary" id="folderIndexBtn">Index Folder</button>
+          </div>
+          <div class="muted mt-6" style="font-size:11px;">Supports Markdown, TXT, PDF, Python, JS/TS, OpenSCAD, CSV, JSON, YAML &amp; config files.</div>
+        </div>
+        <div id="foldersList" class="memory-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- One-Click Backup & Restore Vault Modal -->
+  <div class="modal-backdrop hidden" id="backupBackdrop">
+    <div class="modal" role="dialog" aria-label="Backup &amp; Restore Vault">
+      <div class="modal-header">
+        <div>
+          <h2>💾 Backup &amp; Restore Vault</h2>
+          <p class="muted" style="font-size:12px;margin-top:2px;">Snapshot all chats, Long-Term Memories, themes, Auto-Escalate prefs &amp; custom overrides into one portable ZIP.</p>
+        </div>
+        <button class="icon-btn" id="closeBackupBtn" aria-label="Close Backup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="card-section" style="padding:14px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px;">
+          <strong style="font-size:13px;">Create Snapshot</strong>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="pill-btn primary" id="backupDownloadBtn">⬇ Download Backup .zip</button>
+            <button type="button" class="pill-btn" id="backupSyncthingBtn">🔄 Save to SyncThing Folder</button>
+            <button type="button" class="pill-btn" id="backupDriveBtn">☁ Upload to Google Drive</button>
+          </div>
+          <div class="muted" id="backupStatusText" style="font-size:12px;">SyncThing target: ~/Workspace/Gemma_Backups · Drive folder: Gemma_Studio_Backups</div>
+        </div>
+
+        <div class="card-section" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+          <strong style="font-size:13px;">Restore from Backup .zip</strong>
+          <p class="muted" style="font-size:12px;">Safely backs up your current database first (<code>.pre-restore.bak</code>), then restores chats, memories &amp; preferences.</p>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="file" id="backupRestoreFile" accept=".zip" style="flex:1;font-size:12px;" />
+            <button type="button" class="pill-btn" id="backupRestoreBtn">Restore Backup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Tips & Shortcuts Quick-Reference Modal -->
+  <div class="modal-backdrop hidden" id="tipsBackdrop">
+    <div class="modal" role="dialog" aria-label="Tips &amp; Shortcuts">
+      <div class="modal-header">
+        <div>
+          <h2>💡 Tips &amp; Shortcuts</h2>
+          <p class="muted" style="font-size:12px;margin-top:2px;">Quick commands, hotkeys, and smart Gemma ↔ Gemini tricks.</p>
+        </div>
+        <button class="icon-btn" id="closeTipsBtn" aria-label="Close Tips">&times;</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="card-section" style="padding:12px 14px;">
+          <strong style="font-size:13px;display:block;margin-bottom:6px;">Composer &amp; Files</strong>
+          <div class="tips-grid">
+            <span><code>/</code> Slash commands</span>
+            <span><code>Enter</code> Send · <code>Shift+Enter</code> New line</span>
+            <span><code>Drag &amp; Drop</code> Images, code, PDFs, logs</span>
+            <span><code>Esc</code> Stop generation</span>
+          </div>
+        </div>
+        <div class="card-section" style="padding:12px 14px;">
+          <strong style="font-size:13px;display:block;margin-bottom:6px;">Keyboard Shortcuts</strong>
+          <div class="tips-grid">
+            <span><code>Alt+V</code> Google Voice dictation</span>
+            <span><code>Alt+T</code> Live Hardware Tune bar</span>
+            <span><code>Ctrl+K</code> Command Palette</span>
+            <span><code>Super+Shift+G</code> Quick-Ask overlay</span>
+          </div>
+        </div>
+        <div class="card-section" style="padding:12px 14px;">
+          <strong style="font-size:13px;display:block;margin-bottom:6px;">Smart Gemma ↔ Gemini &amp; Memory</strong>
+          <div class="tips-grid">
+            <span>Say <code>"stay local"</code> — forces local Gemma for that turn</span>
+            <span>Say <code>"remember that…"</code> — saves to Long-Term Memory</span>
+            <span>Say <code>"ask Gemini"</code> — triggers live model-to-model bridge</span>
+            <span>Click <code>✦ Verify</code> — instant second opinion on any reply</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+<!-- Gemma Suite Quick-Link Chips (Open Deck / Open Bench when live) -->
+<script>
+(function(){
+  const bar = document.querySelector('.topbar-right');
+  if (!bar) return;
+  const makeChip = (id, label, href) => {
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('a');
+      el.id = id;
+      el.href = href;
+      el.target = '_blank';
+      el.rel = 'noopener';
+      el.textContent = label;
+      el.style.cssText = 'display:none;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none;border:1px solid rgba(79,156,255,0.45);background:rgba(79,156,255,0.12);color:#eef3fb;margin-right:6px;';
+      bar.prepend(el);
+    }
+    return el;
+  };
+  const deckChip = makeChip('gemma-quick-deck', '⚡ Open Deck', 'http://10.77.0.2:8795/deck');
+  const benchChip = makeChip('gemma-quick-bench', '🧰 Open Bench', 'http://127.0.0.1:8787/');
+  const ping = async (url, el) => {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 600);
+      await fetch(url, {mode: 'no-cors', signal: ctrl.signal});
+      clearTimeout(t);
+      el.style.display = 'inline-flex';
+    } catch (_) {
+      el.style.display = 'none';
+    }
+  };
+  const poll = () => {
+    ping('http://10.77.0.2:8795/api/launcher/status', deckChip);
+    ping('http://127.0.0.1:8787/', benchChip);
+  };
+  setTimeout(poll, 1200);
+  setInterval(poll, 15000);
+})();
+</script>
+  <!-- Consolidated JS Bundle v12.4.0 (25 -> 1 request): app.js, cluster_widget.js, setup_wizard.js, account_sync.js, devices_enhancer.js, devices_hub.js, home_pair_bar.js, pwa_client.js, closet_dashboard.js, beginner_setup.js, egpu_panel.js, compute_balance.js, swarm_panel.js, telemetry_panel.js, ui_shell_v912.js, touch_kiosk.js, fleet_rack.js, smart_picker_v105.js, playwright_v107.js, pair_backup_v109.js, ui_polish_v1010.js, ui_v11_overhaul.js, unified_hub_v1124.js, gamepad_nav.js, handheld_v12.js -->
+  <script defer src="/static/gemma-studio.bundle.js?v=12.4.0"></script>
+</body>
+</html>

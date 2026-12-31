@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""
+AYN Thor (SM8550) native hardware telemetry & control utility for GemmaTurbo OS.
+Grounded in verified sysfs paths from Armada OS (kernel 7.2.6 aarch64).
+"""
+import glob
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+RGB_TARGETS = [f"rgb:l{i}" for i in range(1, 5)] + [f"rgb:r{i}" for i in range(1, 5)]
+RGB_STATE_FILE = Path("/run/gemmaturbo/rgb-state")
+MODE_STATE_FILE = Path("/run/gemmaturbo/mode")
+TOP_BACKLIGHT = Path("/sys/class/backlight/ae96000.dsi.0")
+BOTTOM_BACKLIGHT = Path("/sys/class/backlight/ae94000.dsi.0")
+
+
+def _read_text(path: Path, default: str = "") -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="ignore").strip()
+    except OSError:
+        return default
+
+
+def _read_int(path: Path, default: int = 0) -> int:
+    try:
+        return int(_read_text(path))
+    except (TypeError, ValueError):
+        return default
+
+
+def read_thermals() -> dict:
+    zones = {}
+    for z in sorted(Path("/sys/class/thermal").glob("thermal_zone*")):
+        t = _read_text(z / "type")
+        v = _read_int(z / "temp", -1)
+        if t and v >= 0:
+            zones[t] = round(v / 1000.0, 1)
+    return {
+        "cpu_c": zones.get("cpuss0-thermal", zones.get("cpu7-top-thermal", 0.0)),
+        "gpu_c": zones.get("gpuss-0-thermal", 0.0),
+        "cdsp_c": zones.get("cdsp0-thermal", 0.0),
+        "battery_c": zones.get("battery", 0.0),
+    }
+
+
+def read_fan() -> dict:
+    for h in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+        if _read_text(h / "name") == "pwmfan":
+            return {
+                "rpm": _read_int(h / "fan1_input", 0),
+                "pwm": _read_int(h / "pwm1", 0),
+                "pwm_pct": round(_read_int(h / "pwm1", 0) * 100 / 255),
+            }
+    return {"rpm": 0, "pwm": 0, "pwm_pct": 0}
+
+
+def read_battery() -> dict:
+    b = Path("/sys/class/power_supply/battery")
+    if not b.exists():
+        return {"capacity": 0, "status": "Unknown", "watts": 0.0}
+    volts = _read_int(b / "voltage_now", 0) / 1_000_000.0
+    amps = _read_int(b / "current_now", 0) / 1_000_000.0
+    p_uw = _read_int(b / "power_now", 0)
+    watts = round(p_uw / 1_000_000.0, 1) if p_uw else round(abs(volts * amps), 1)
+    return {
+        "capacity": _read_int(b / "capacity", 0),
+        "status": _read_text(b / "status", "Unknown"),
+        "voltage_v": round(volts, 2),
+        "watts": watts,
+    }
+
+
+def read_memory() -> dict:
+    info = {}
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            parts = line.split()
+            if len(parts) >= 2:
+                info[parts[0].rstrip(":")] = int(parts[1])
+    except OSError:
+        pass
+    total_gb = round(info.get("MemTotal", 0) / 1048576.0, 1)
+    avail_gb = round(info.get("MemAvailable", 0) / 1048576.0, 1)
+    return {
+        "total_gb": total_gb,
+        "available_gb": avail_gb,
+        "used_gb": round(max(0.0, total_gb - avail_gb), 1),
+    }
+
+
+def read_tailscale_ip() -> str:
+    try:
+        r = subprocess.run(
+            ["/usr/bin/tailscale", "ip", "-4"],
+            capture_output=True, text=True, timeout=2, check=False
+        )
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip().splitlines()[0]
+    except Exception:
+        pass
+    return ""
+
+
+def read_power_profile() -> str:
+    try:
+        r = subprocess.run(
+            ["/usr/bin/armada-power", "profile"],
+            capture_output=True, text=True, timeout=2, check=False
+        )
+        if r.returncode == 0:
+            return r.stdout.strip()
+    except Exception:
+        pass
+    return "balanced"
+
+
+def read_service_active(unit: str, user: bool = True) -> bool:
+    cmd = ["/usr/bin/systemctl"] + (["--user"] if user else []) + ["is-active", "--quiet", unit]
+    try:
+        return subprocess.run(cmd, timeout=2, check=False).returncode == 0
+    except Exception:
+        return False
+
+
+def get_telemetry() -> dict:
+    ollama_env = Path.home() / ".config/gemmaturbo/ollama.env"
+    vulkan_on = False
+    if ollama_env.exists():
+        vulkan_on = "OLLAMA_VULKAN=1" in ollama_env.read_text(errors="ignore")
+    return {
+        "device": "AYN Thor (SM8550)",
+        "gpu": "Turnip Adreno 740 (Vulkan 1.4)",
+        "mode": _read_text(MODE_STATE_FILE, "gaming"),
+        "rgb_state": _read_text(RGB_STATE_FILE, "off"),
+        "power_profile": read_power_profile(),
+        "vulkan_enabled": vulkan_on,
+        "ollama_active": read_service_active("ollama.service", user=True),
+        "studio_active": read_service_active("gemma-studio.service", user=True),
+        "tailscale_ip": read_tailscale_ip(),
+        "thermals": read_thermals(),
+        "fan": read_fan(),
+        "battery": read_battery(),
+        "memory": read_memory(),
+    }
+
+
+def set_rgb_state(state: str) -> bool:
+    try:
+        RGB_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        RGB_STATE_FILE.write_text(state.strip() + "\n", encoding="utf-8")
+        return True
+    except OSError:
+        return False
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "telemetry"
+    if cmd == "telemetry":
+        print(json.dumps(get_telemetry(), indent=2))
+        return 0
+    if cmd == "rgb" and len(sys.argv) >= 3:
+        ok = set_rgb_state(sys.argv[2])
+        return 0 if ok else 1
+    print("Usage: gemmaturbo-hw telemetry | rgb <off|ready|thinking|accelerator|standby|restore>", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

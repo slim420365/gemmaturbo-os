@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""
+GemmaTurbo Thor Bottom AI Deck — Native PySide6 Qt6 Touch Companion for DSI-1.
+Runs directly on DSI-1 via /usr/bin/armada-run-bottom in Game Mode, or positioned
+onto DSI-1 in Plasma Desktop Mode.
+"""
+import json
+import os
+import subprocess
+import sys
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import (
+    QApplication, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget, QFrame
+)
+
+STYLE = """
+QWidget {
+    background-color: #0B0F17;
+    color: #E6EDF7;
+    font-family: 'Noto Sans', sans-serif;
+}
+QFrame#card {
+    background-color: #131B2A;
+    border: 1px solid #23324D;
+    border-radius: 10px;
+}
+QLabel#title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #38BDF8;
+}
+QLabel#sub {
+    font-size: 11px;
+    color: #94A3B8;
+}
+QLabel#metric {
+    font-size: 13px;
+    font-weight: 700;
+    color: #F8FAFC;
+}
+QPushButton {
+    background-color: #1B263B;
+    color: #F1F5F9;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+QPushButton:pressed {
+    background-color: #0284C7;
+}
+QPushButton#activeBtn {
+    background-color: #0EA5E9;
+    color: #06101B;
+    border: 1px solid #38BDF8;
+}
+QPushButton#amberBtn {
+    background-color: #D97706;
+    color: #0B0F17;
+    border: 1px solid #F59E0B;
+}
+QPushButton#dangerBtn {
+    background-color: #3B1822;
+    color: #FDA4AF;
+    border: 1px solid #881337;
+}
+"""
+
+
+class BottomDeck(QWidget):
+    def __init__(self, desktop_mode: bool = False):
+        super().__init__()
+        self.setWindowTitle("GemmaTurbo Bottom AI Deck")
+        self.setStyleSheet(STYLE)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(10, 8, 10, 8)
+        root.setSpacing(8)
+
+        # Header
+        hdr = QHBoxLayout()
+        self.lbl_title = QLabel("GEMMATURBO // THOR DECK")
+        self.lbl_title.setObjectName("title")
+        self.lbl_status = QLabel("ONLINE")
+        self.lbl_status.setObjectName("sub")
+        hdr.addWidget(self.lbl_title)
+        hdr.addStretch()
+        hdr.addWidget(self.lbl_status)
+        root.addLayout(hdr)
+
+        # Telemetry Card
+        card = QFrame()
+        card.setObjectName("card")
+        cg = QGridLayout(card)
+        cg.setContentsMargins(10, 8, 10, 8)
+        cg.setSpacing(6)
+
+        self.m_cpu = QLabel("CPU --°C")
+        self.m_gpu = QLabel("GPU --°C")
+        self.m_fan = QLabel("FAN -- RPM")
+        self.m_bat = QLabel("BAT --%")
+        self.m_ram = QLabel("RAM -- GB")
+        self.m_ip = QLabel("MESH --")
+        for lbl in (self.m_cpu, self.m_gpu, self.m_fan, self.m_bat, self.m_ram, self.m_ip):
+            lbl.setObjectName("metric")
+
+        cg.addWidget(self.m_cpu, 0, 0)
+        cg.addWidget(self.m_gpu, 0, 1)
+        cg.addWidget(self.m_fan, 0, 2)
+        cg.addWidget(self.m_bat, 1, 0)
+        cg.addWidget(self.m_ram, 1, 1)
+        cg.addWidget(self.m_ip, 1, 2)
+        root.addWidget(card)
+
+        # Mode Switcher Row
+        modes = QHBoxLayout()
+        self.btn_work = QPushButton("Workstation")
+        self.btn_accel = QPushButton("Accelerator")
+        self.btn_game = QPushButton("Gaming")
+        self.btn_work.clicked.connect(lambda: self._run_ctl("workstation"))
+        self.btn_accel.clicked.connect(lambda: self._run_ctl("accelerator"))
+        self.btn_game.clicked.connect(lambda: self._run_ctl("gaming"))
+        modes.addWidget(self.btn_work)
+        modes.addWidget(self.btn_accel)
+        modes.addWidget(self.btn_game)
+        root.addLayout(modes)
+
+        # Hardware Controls Grid
+        grid = QGridLayout()
+        grid.setSpacing(6)
+        self.btn_vulkan = QPushButton("Adreno Vulkan: OFF")
+        self.btn_rgb = QPushButton("RGB AI Sync: READY")
+        self.btn_perf = QPushButton("Power: Balanced")
+        self.btn_close = QPushButton("Hide Deck")
+        self.btn_close.setObjectName("dangerBtn")
+
+        self.btn_vulkan.clicked.connect(self._toggle_vulkan)
+        self.btn_rgb.clicked.connect(self._cycle_rgb)
+        self.btn_perf.clicked.connect(self._cycle_power)
+        self.btn_close.clicked.connect(self.close)
+
+        grid.addWidget(self.btn_vulkan, 0, 0)
+        grid.addWidget(self.btn_rgb, 0, 1)
+        grid.addWidget(self.btn_perf, 1, 0)
+        grid.addWidget(self.btn_close, 1, 1)
+        root.addLayout(grid)
+
+        self._vulkan_on = False
+        self._rgb_idx = 0
+        self._rgb_states = ["ready", "thinking", "accelerator", "off"]
+        self._power_modes = ["eco", "balanced", "performance"]
+        self._power_idx = 1
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start(2000)
+        self.refresh()
+
+        if desktop_mode:
+            screens = QGuiApplication.screens()
+            bot = next((sc for sc in screens if "DSI-1" in sc.name()), None)
+            if bot:
+                self.setGeometry(bot.availableGeometry())
+                self.showFullScreen()
+            else:
+                self.resize(443, 386)
+                self.show()
+        else:
+            self.showFullScreen()
+
+    def _run_ctl(self, *args):
+        subprocess.Popen(["/usr/bin/gemmaturbo-ctl", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        QTimer.singleShot(500, self.refresh)
+
+    def _toggle_vulkan(self):
+        self._run_ctl("vulkan", "off" if self._vulkan_on else "on")
+
+    def _cycle_rgb(self):
+        self._rgb_idx = (self._rgb_idx + 1) % len(self._rgb_states)
+        self._run_ctl("rgb", self._rgb_states[self._rgb_idx])
+
+    def _cycle_power(self):
+        self._power_idx = (self._power_idx + 1) % len(self._power_modes)
+        subprocess.Popen(["/usr/bin/armada-power", "profile", self._power_modes[self._power_idx]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        QTimer.singleShot(400, self.refresh)
+
+    def refresh(self):
+        try:
+            r = subprocess.run(["/usr/bin/gemmaturbo-hw", "telemetry"], capture_output=True, text=True, timeout=2, check=False)
+            d = json.loads(r.stdout)
+        except Exception:
+            return
+        th = d.get("thermals", {})
+        fan = d.get("fan", {})
+        bat = d.get("battery", {})
+        mem = d.get("memory", {})
+        mode = d.get("mode", "gaming")
+
+        self.m_cpu.setText(f"CPU {th.get('cpu_c', 0)}°C")
+        self.m_gpu.setText(f"GPU {th.get('gpu_c', 0)}°C")
+        self.m_fan.setText(f"FAN {fan.get('rpm', 0)} RPM")
+        self.m_bat.setText(f"BAT {bat.get('capacity', 0)}% ({bat.get('watts', 0)}W)")
+        self.m_ram.setText(f"RAM {mem.get('available_gb', 0)}G Free")
+        ip = d.get("tailscale_ip") or "LAN"
+        self.m_ip.setText(f"TS {ip}")
+
+        ol = "Ollama ON" if d.get("ollama_active") else "Ollama OFF"
+        self.lbl_status.setText(f"{mode.upper()} · {ol}")
+
+        self._vulkan_on = bool(d.get("vulkan_enabled"))
+        self.btn_vulkan.setText(f"Adreno Vulkan: {'ON' if self._vulkan_on else 'OFF'}")
+        self.btn_vulkan.setObjectName("activeBtn" if self._vulkan_on else "")
+        self.btn_perf.setText(f"Power: {d.get('power_profile', 'balanced').title()}")
+        self.btn_rgb.setText(f"RGB: {d.get('rgb_state', 'off').upper()}")
+
+        self.btn_work.setObjectName("activeBtn" if mode == "workstation" else "")
+        self.btn_accel.setObjectName("amberBtn" if mode == "accelerator" else "")
+        self.btn_game.setObjectName("activeBtn" if mode == "gaming" else "")
+        for b in (self.btn_work, self.btn_accel, self.btn_game, self.btn_vulkan):
+            b.style().unpolish(b)
+            b.style().polish(b)
+
+
+def main():
+    app = QApplication(sys.argv)
+    win = BottomDeck(desktop_mode="--desktop" in sys.argv)
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

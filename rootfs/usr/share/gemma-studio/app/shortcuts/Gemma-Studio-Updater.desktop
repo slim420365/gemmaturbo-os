@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Gemma Studio Updater
+GenericName=Check & Install Gemma Studio Updates
+Comment=Check online for new releases or apply a local .zip update
+Exec=gemma-studio-updater
+Icon=gemma-studio-updater
+Terminal=false
+Type=Application
+Categories=System;Utility;
+StartupNotify=true
+StartupWMClass=gemma-studio-updater

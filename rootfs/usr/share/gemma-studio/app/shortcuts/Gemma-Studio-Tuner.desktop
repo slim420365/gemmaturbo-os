@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Gemma Studio Hardware Tuner
+Comment=Apply Flash Attention + q8_0 KV cache tuning for Ollama
+Exec=bash -lc '"$HOME/.local/share/gemma-studio/scripts/gemma-studio-tune.sh"; read -rp "Press Enter to close..."'
+Icon=gemma-studio-tuner
+Terminal=true
+Type=Application
+Categories=System;Utility;

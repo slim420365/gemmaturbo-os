@@ -1,0 +1,24 @@
+/* Armada System UI v1.5.1 — Matcha Zen */
+:root {
+  --armada-l-bg: #eef2ea;
+  --armada-l-surface: #f7faf4;
+  --armada-l-card: #e3e9dc;
+  --armada-l-border: rgba(45,74,45,0.18);
+  --armada-l-text: #1f3021;
+  --armada-l-muted: #4f6852;
+  --armada-l-accent: #4d7c0f;
+  --armada-l-accent-fg: #ffffff;
+  --armada-l-pulse-grad: linear-gradient(90deg, #4d7c0f 0.0%, #059669 33.3%, #ca8a04 66.7%, #4d7c0f 100%);
+  --armada-l-pulse-glow: rgba(77, 124, 15, 0.40);
+
+  --armada-d-bg: #0e150f;
+  --armada-d-surface: #162118;
+  --armada-d-card: #1f2e22;
+  --armada-d-border: rgba(132,204,22,0.22);
+  --armada-d-text: #ecf4e8;
+  --armada-d-muted: #9bb59c;
+  --armada-d-accent: #84cc16;
+  --armada-d-accent-fg: #0e150f;
+  --armada-d-pulse-grad: linear-gradient(90deg, #84cc16 0.0%, #10b981 33.3%, #eab308 66.7%, #84cc16 100%);
+  --armada-d-pulse-glow: rgba(132, 204, 22, 0.50);
+}

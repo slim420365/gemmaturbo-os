@@ -1,0 +1,66 @@
+{
+  "schema": "gemma-suite-os-profiles/1.0",
+  "suite_version": "10.5.2",
+  "profiles": [
+    {
+      "id": "linux-x86_64",
+      "os": "Linux (x86_64)",
+      "role": "Primary Studio Host / Worker",
+      "arch": "x86_64",
+      "studio_port": 8420,
+      "node_port": 8790,
+      "rpc_port": 50052,
+      "ollama_default": "http://127.0.0.1:11434",
+      "autostart": "systemd --user (optional)",
+      "mdns_pattern": "gemma-node-<short-id>.local"
+    },
+    {
+      "id": "linux-arm64",
+      "os": "ARM64 Linux (postmarketOS / ROCKNIX)",
+      "role": "Headless or Kiosk Compute Node",
+      "arch": "aarch64",
+      "studio_port": 8420,
+      "node_port": 8790,
+      "rpc_port": 50052,
+      "usb_ncm_ip": "10.77.0.2/24",
+      "autostart": "rocknix-autostart.sh / OpenRC / systemd",
+      "mdns_pattern": "gemma-node-<short-id>.local"
+    },
+    {
+      "id": "macos",
+      "os": "macOS (Apple Silicon / Intel)",
+      "role": "Primary Studio Host / Worker",
+      "arch": "arm64 / x86_64",
+      "studio_port": 8420,
+      "node_port": 8790,
+      "rpc_port": 50052,
+      "ollama_default": "http://127.0.0.1:11434",
+      "autostart": "Gemma Studio Watchdog",
+      "mdns_pattern": "gemma-node-<short-id>.local"
+    },
+    {
+      "id": "windows",
+      "os": "Windows 10 / 11",
+      "role": "Primary Studio Host / Worker",
+      "arch": "x86_64 / arm64",
+      "studio_port": 8420,
+      "node_port": 8790,
+      "rpc_port": 50052,
+      "ollama_default": "http://127.0.0.1:11434",
+      "autostart": "Gemma Studio Watchdog",
+      "mdns_pattern": "gemma-node-<short-id>.local"
+    },
+    {
+      "id": "android-termux",
+      "os": "Android (Termux / Companion)",
+      "role": "Portable Client / Light Compute Node",
+      "arch": "aarch64",
+      "studio_port": 8420,
+      "node_port": 8790,
+      "rpc_port": 50052,
+      "ollama_default": "http://127.0.0.1:11434",
+      "autostart": "Termux boot / manual launch",
+      "mdns_pattern": "gemma-node-<short-id>.local"
+    }
+  ]
+}

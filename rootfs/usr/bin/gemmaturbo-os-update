@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case "${1:-upgrade}" in
+    upgrade|update)
+        echo "[GemmaTurbo OS] Checking for atomic bootc OS image updates..."
+        exec sudo /usr/bin/bootc upgrade --apply
+        ;;
+    rollback)
+        echo "[GemmaTurbo OS] Rolling back to previous OS deployment..."
+        exec sudo /usr/bin/bootc rollback
+        ;;
+    status)
+        exec sudo /usr/bin/bootc status
+        ;;
+    *)
+        echo "Usage: gemmaturbo-os-update [upgrade|rollback|status]" >&2
+        exit 2
+        ;;
+esac

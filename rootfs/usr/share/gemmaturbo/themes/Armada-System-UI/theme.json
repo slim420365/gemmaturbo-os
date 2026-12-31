@@ -1,0 +1,158 @@
+{
+  "name": "Armada System UI",
+  "author": "GemmaTurbo OS",
+  "version": "1.5.1",
+  "manifest_version": 5,
+  "inject": {
+    "base.css": [
+      "All"
+    ]
+  },
+  "patches": {
+    "Color Theme": {
+      "type": "dropdown",
+      "default": "Obsidian",
+      "values": {
+        "Obsidian": {
+          "theme_obsidian.css": [
+            "All"
+          ]
+        },
+        "OLED Pure Black": {
+          "theme_oled_black.css": [
+            "All"
+          ]
+        },
+        "Caliber Steel": {
+          "theme_caliber_steel.css": [
+            "All"
+          ]
+        },
+        "Caliber Blueprint": {
+          "theme_caliber_blueprint.css": [
+            "All"
+          ]
+        },
+        "Caliber Paper": {
+          "theme_caliber_paper.css": [
+            "All"
+          ]
+        },
+        "Hacker Terminal": {
+          "theme_hacker_terminal.css": [
+            "All"
+          ]
+        },
+        "Hacker Red": {
+          "theme_hacker_red.css": [
+            "All"
+          ]
+        },
+        "Fedora": {
+          "theme_fedora.css": [
+            "All"
+          ]
+        },
+        "Super Famicom": {
+          "theme_super_famicom.css": [
+            "All"
+          ]
+        },
+        "Sunset": {
+          "theme_sunset.css": [
+            "All"
+          ]
+        },
+        "Cyber Gold": {
+          "theme_cyber_gold.css": [
+            "All"
+          ]
+        },
+        "Arctic Violet": {
+          "theme_arctic_violet.css": [
+            "All"
+          ]
+        },
+        "Cyberpunk 2099": {
+          "theme_cyberpunk_2099.css": [
+            "All"
+          ]
+        },
+        "Neon Tokyo": {
+          "theme_neon_tokyo.css": [
+            "All"
+          ]
+        },
+        "Matcha Zen": {
+          "theme_matcha_zen.css": [
+            "All"
+          ]
+        },
+        "Parchment Ink": {
+          "theme_parchment_ink.css": [
+            "All"
+          ]
+        },
+        "Graph Paper": {
+          "theme_graph_paper.css": [
+            "All"
+          ]
+        },
+        "Bubblegum Pop": {
+          "theme_bubblegum_pop.css": [
+            "All"
+          ]
+        }
+      }
+    },
+    "Dark Mode": {
+      "type": "checkbox",
+      "default": "No",
+      "values": {
+        "No": {
+          "mode_light.css": [
+            "All"
+          ]
+        },
+        "Yes": {
+          "mode_dark.css": [
+            "All"
+          ]
+        }
+      }
+    },
+    "Toggle & Slider Style": {
+      "type": "dropdown",
+      "default": "Theme Pulse",
+      "values": {
+        "Theme Pulse": {
+          "fx_theme_pulse.css": [
+            "All"
+          ]
+        },
+        "Full RGB Rainbow": {
+          "fx_rgb_rainbow.css": [
+            "All"
+          ]
+        },
+        "Static Clean": {
+          "fx_static.css": [
+            "All"
+          ]
+        }
+      }
+    },
+    "Pulsing Focus Ring": {
+      "type": "checkbox",
+      "default": "Yes",
+      "values": {
+        "Yes": {
+          "focus_ring.css": [
+            "All"
+          ]
+        },
+        "No": {}
+      }
+    }
+  }
+}

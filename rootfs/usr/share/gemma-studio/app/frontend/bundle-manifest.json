@@ -1,0 +1,59 @@
+{
+  "version": "12.3.4",
+  "requests_before": 36,
+  "requests_after": 2,
+  "css": {
+    "bundle": "gemma-studio.bundle.css",
+    "sources": [
+      "styles.css",
+      "ui_cleanup_v912.css",
+      "touch_kiosk.css",
+      "universal_themes.css",
+      "fleet_rack.css",
+      "smart_picker_v105.css",
+      "builder_v106.css",
+      "topbar_clean_v107.css",
+      "pair_backup_v108.css",
+      "ui_polish_v1010.css",
+      "responsive_v112.css"
+    ],
+    "raw_bytes": 179528,
+    "bundle_bytes": 179953,
+    "sha256": "9fc0e2c5a1cb9efd6aa27a1b76b7be255fdd04b90e28b2d9d76fdef6fa73a766"
+  },
+  "js": {
+    "bundle": "gemma-studio.bundle.js",
+    "sources": [
+      "app.js",
+      "cluster_widget.js",
+      "setup_wizard.js",
+      "account_sync.js",
+      "devices_enhancer.js",
+      "devices_hub.js",
+      "home_pair_bar.js",
+      "pwa_client.js",
+      "closet_dashboard.js",
+      "beginner_setup.js",
+      "egpu_panel.js",
+      "compute_balance.js",
+      "swarm_panel.js",
+      "telemetry_panel.js",
+      "ui_shell_v912.js",
+      "touch_kiosk.js",
+      "fleet_rack.js",
+      "smart_picker_v105.js",
+      "playwright_v107.js",
+      "pair_backup_v109.js",
+      "ui_polish_v1010.js",
+      "ui_v11_overhaul.js",
+      "unified_hub_v1124.js",
+      "gamepad_nav.js",
+      "handheld_v12.js",
+      "external_providers.js",
+      "debug_reporter.js"
+    ],
+    "raw_bytes": 612509,
+    "bundle_bytes": 613405,
+    "sha256": "c3d22568083648e7a50a65d6fc2465602ea06afabac436b514b4775a72a068b6"
+  }
+}

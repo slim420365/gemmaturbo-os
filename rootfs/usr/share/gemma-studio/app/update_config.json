@@ -1,0 +1,6 @@
+{
+  "feed_url": "https://api.github.com/repos/slim420365/gemma-suite/releases/latest",
+  "channel": "stable",
+  "auto_check": true,
+  "developer_note": "Set feed_url to either a GitHub Releases API URL (https://api.github.com/repos/OWNER/REPO/releases/latest) or a hosted update-manifest.json URL before sharing Gemma Studio so users get 1-click online updates."
+}

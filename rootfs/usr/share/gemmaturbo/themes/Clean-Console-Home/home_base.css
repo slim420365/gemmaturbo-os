@@ -1,0 +1,44 @@
+/* Clean Console Home v1.5.0 — Verified [class~='HASH'] Switch-Like Home Layout */
+[class~='_3LYP1SIxyoky-yW9Ug_1fq'] {
+  overflow-y: hidden !important;
+}
+[class~='_2_cRkGdbegoIbiRsy_-I7'] {
+  height: 100vh !important;
+  min-height: 100vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
+}
+[class~='_35iRep_MLGWeAmkLbeny7R'] {
+  display: none !important;
+}
+[class~='_3MdH5Czolhh5rC_nofUlcQ'] {
+  padding-top: 24px !important;
+  overflow: visible !important;
+}
+[class~='_3YYQ98HSj-wh5uljwl12bW'] {
+  transform-origin: center bottom !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+[class~='_3YYQ98HSj-wh5uljwl12bW'].gpfocus,
+[class~='_3YYQ98HSj-wh5uljwl12bW'].gpfocuswithin {
+  transform: scale(1.055) !important;
+  z-index: 12 !important;
+}
+[class~='_1HIFNGSxh4-jOhPiDynR4C'] {
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
+[class~='_1H3KfkJV5jxe2CR41DtUi0'] {
+  opacity: 0.35 !important;
+}
+[class~='QNkOtW3xS-yj6LviWHvnd'],
+[class~='_30D-80Lg-Luy-KxOumBlaY'] {
+  height: 100vh !important;
+  max-height: 100vh !important;
+}
+/* Prevent previous-game hero artwork ghosting */
+[class~='_3Mp8R2wnoCl6ko0HAX8IHE'][class~='Yk-I2az42lZgbInNlu06r'] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}

@@ -1,0 +1,38 @@
+/* Gemma Suite v10.10.0 — Visual Polish, Settings Quick-Search & Redundancy Cleanup */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.48); }
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent, #6366f1);
+  outline-offset: 2px;
+}
+
+.v1010-settings-search-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  padding: 8px 0 10px 0;
+  margin-bottom: 6px;
+  background: var(--bg-panel, var(--bg-elev, #0f172a));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.v1010-settings-search {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-size: 13px;
+}
+.v1010-settings-search:focus {
+  border-color: var(--accent, #6366f1);
+}
+.v1010-hidden-dup {
+  display: none !important;
+}
+.modal-card, .settings-section, .card {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}

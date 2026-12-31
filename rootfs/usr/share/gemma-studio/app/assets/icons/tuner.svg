@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f2a3d"/>
+      <stop offset="100%" stop-color="#071521"/>
+    </linearGradient>
+    <linearGradient id="crysGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bgGrad)" stroke="#fbbf24" stroke-opacity="0.35" stroke-width="2.5"/>
+  <polygon points="64,20 96,42 96,86 64,108 32,86 32,42" fill="url(#crysGrad)" fill-opacity="0.18" stroke="url(#crysGrad)" stroke-width="3"/>
+  <polygon points="64,28 84,46 64,100 44,46" fill="url(#crysGrad)" fill-opacity="0.88"/>
+  <polygon points="64,28 84,46 64,62" fill="#ffffff" fill-opacity="0.28"/>
+  <line x1="64" y1="28" x2="64" y2="100" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.5"/>
+  <circle cx="96" cy="96" r="20" fill="#d97706" stroke="#0f2a3d" stroke-width="3"/><path d="M88 92h16M88 100h16" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/><circle cx="93" cy="92" r="2.5" fill="#ffffff"/><circle cx="100" cy="100" r="2.5" fill="#ffffff"/>
+</svg>

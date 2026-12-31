@@ -1,0 +1,13 @@
+/* Armada System UI v1.5.1 — Dark Mode */
+:root {
+  --armada-bg: var(--armada-d-bg);
+  --armada-surface: var(--armada-d-surface);
+  --armada-card: var(--armada-d-card);
+  --armada-border: var(--armada-d-border);
+  --armada-text: var(--armada-d-text);
+  --armada-muted: var(--armada-d-muted);
+  --armada-accent: var(--armada-d-accent);
+  --armada-accent-fg: var(--armada-d-accent-fg);
+  --armada-pulse-grad: var(--armada-d-pulse-grad);
+  --armada-pulse-glow: var(--armada-d-pulse-glow);
+}

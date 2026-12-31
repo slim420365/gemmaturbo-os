@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Runs on boot after /var/home/armada mounts, before plugin_loader.service & sddm.service.
+# Seeds CSS Loader themes (Armada-System-UI + Clean-Console-Home), deletes Gemma-Active-Theme,
+# seeds Boot & Close animations, and installs unified Desktop & Steam launchers.
+set -euo pipefail
+
+USER_NAME="armada"
+HOME_DIR="/var/home/${USER_NAME}"
+HB="${HOME_DIR}/homebrew"
+
+[[ -d "$HOME_DIR" ]] || exit 0
+
+# 1. CSS Loader themes: seed Armada-System-UI & Clean-Console-Home, PURGE Gemma-Active-Theme
+mkdir -p "${HB}/themes"
+rm -rf "${HB}/themes/Gemma-Active-Theme"
+if [[ -d /usr/share/gemmaturbo/themes ]]; then
+    for theme in /usr/share/gemmaturbo/themes/*/; do
+        [[ -d "$theme" ]] || continue
+        name="$(basename "$theme")"
+        rm -rf "${HB}/themes/${name}"
+        cp -a "$theme" "${HB}/themes/${name}"
+    done
+fi
+
+# 2. Boot & Close animations into BOTH Animation Changer and Steam uioverrides
+ANIM_DIR="${HB}/data/Animation Changer/animations/GemmaTurbo-OS"
+STEAM_MOVIES="${HOME_DIR}/.local/share/Steam/config/uioverrides/movies"
+mkdir -p "$ANIM_DIR" "$STEAM_MOVIES"
+if [[ -f /usr/share/gemmaturbo/movies/gemmaturbo_os_boot.webm ]]; then
+    cp -f /usr/share/gemmaturbo/movies/gemmaturbo_os_boot.webm "${ANIM_DIR}/deck_startup.webm"
+    cp -f /usr/share/gemmaturbo/movies/gemmaturbo_os_boot.webm "${STEAM_MOVIES}/deck_startup.webm"
+fi
+if [[ -f /usr/share/gemmaturbo/movies/gemmaturbo_os_close.webm ]]; then
+    cp -f /usr/share/gemmaturbo/movies/gemmaturbo_os_close.webm "${ANIM_DIR}/deck_suspend.webm"
+    cp -f /usr/share/gemmaturbo/movies/gemmaturbo_os_close.webm "${STEAM_MOVIES}/deck_suspend.webm"
+fi
+
+# 3. Clean unified Desktop icon (replace any legacy broken "Gemma Studio 12" shortcut)
+DESKTOP_DIR="${HOME_DIR}/Desktop"
+mkdir -p "$DESKTOP_DIR" "${HOME_DIR}/.local/share/applications" "${HOME_DIR}/.config/gemmaturbo" "${HOME_DIR}/.local/share/gemma-studio"
+rm -f "${DESKTOP_DIR}/gemma-studio-12.desktop" "${DESKTOP_DIR}/Gemma-Studio-12.desktop" \
+      "${HOME_DIR}/.local/share/applications/gemma-studio-12.desktop"
+cp -f /usr/share/applications/gemmaturbo-studio.desktop "${DESKTOP_DIR}/Gemma-Studio.desktop"
+chmod +x "${DESKTOP_DIR}/Gemma-Studio.desktop"
+
+# 4. Seed default Ollama Thor config if missing
+if [[ ! -f "${HOME_DIR}/.config/gemmaturbo/ollama.env" ]]; then
+    cat > "${HOME_DIR}/.config/gemmaturbo/ollama.env" << 'EOF'
+OLLAMA_HOST=0.0.0.0:11434
+OLLAMA_KEEP_ALIVE=5m
+OLLAMA_MAX_LOADED_MODELS=1
+OLLAMA_NUM_PARALLEL=2
+OLLAMA_FLASH_ATTENTION=1
+OLLAMA_VULKAN=0
+EOF
+fi
+
+chown -R "${USER_NAME}:${USER_NAME}" "${HB}/themes" "${HB}/data" \
+    "${HOME_DIR}/.local/share/Steam/config/uioverrides" \
+    "${DESKTOP_DIR}/Gemma-Studio.desktop" \
+    "${HOME_DIR}/.config/gemmaturbo" \
+    "${HOME_DIR}/.local/share/gemma-studio" 2>/dev/null || true

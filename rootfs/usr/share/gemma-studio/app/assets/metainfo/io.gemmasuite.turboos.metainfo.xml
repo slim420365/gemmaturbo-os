@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.gemmasuite.turboos</id>
+  <name>GemmaTurbo OS</name>
+  <summary>Dual-purpose Game &amp; AI appliance overlay with thermal fan profiles, power tuning, and boot picker.</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.gemmasuite">
+    <name>Gemma Suite</name>
+  </developer>
+  <description>
+    <p>GemmaTurbo OS pairs streamlined console gaming with low-latency local AI node operation, unified theme sync, Whisper/Smart/Max Cool fan control, and Eco/Balanced/Turbo power profiles.</p>
+  </description>
+  <launchable type="desktop-id">gemmaturbo-os.desktop</launchable>
+  <url type="homepage">https://github.com/slim420365/gemma-suite</url>
+  <releases>
+    <release version="10.5.2" date="2026-12-29"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

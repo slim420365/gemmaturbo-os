@@ -1,0 +1,4 @@
+/* Clean Console Home v1.5.0 — Home-Scoped Clutter Hiding */
+[class~='_2_cRkGdbegoIbiRsy_-I7'] ~ * {
+  display: none !important;
+}

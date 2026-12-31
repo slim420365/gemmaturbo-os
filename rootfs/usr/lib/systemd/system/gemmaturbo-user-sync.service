@@ -1,0 +1,13 @@
+[Unit]
+Description=GemmaTurbo OS user themes, movies, and unified launcher sync
+After=local-fs.target armada-decky-sync.service
+RequiresMountsFor=/var/home/armada
+Before=plugin_loader.service sddm.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/gemmaturbo/gemmaturbo-user-sync
+
+[Install]
+WantedBy=multi-user.target

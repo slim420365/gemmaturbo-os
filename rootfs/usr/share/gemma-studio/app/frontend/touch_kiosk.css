@@ -1,0 +1,185 @@
+/* Gemma Studio v10.5.2 — OS-Neutral Touch & Game Mode Kiosk Layer
+ * Strictly scoped to html[data-touch-kiosk="1"] so standard desktop is 100% unchanged.
+ */
+
+html[data-touch-kiosk="1"] {
+  --tk-bar-h: 48px;
+  --tk-kbd-h: 236px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-touch-kiosk="1"] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* Full-bleed layout: remove giant empty black space around welcome/chat cards */
+html[data-touch-kiosk="1"] .app-shell {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+}
+
+html[data-touch-kiosk="1"] .main-pane,
+html[data-touch-kiosk="1"] .chat-scroll,
+html[data-touch-kiosk="1"] .messages-wrap,
+html[data-touch-kiosk="1"] .welcome-screen,
+html[data-touch-kiosk="1"] .welcome-card,
+html[data-touch-kiosk="1"] .welcome-inner {
+  max-width: 100% !important;
+  width: 100% !important;
+}
+
+html[data-touch-kiosk="1"] .welcome-screen {
+  padding: 18px 22px 24px !important;
+  justify-content: flex-start !important;
+}
+
+html[data-touch-kiosk="1"] .quick-start-grid,
+html[data-touch-kiosk="1"] .starter-grid,
+html[data-touch-kiosk="1"] .welcome-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+  gap: 12px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Touch-friendly tap targets & crisp readable text */
+html[data-touch-kiosk="1"] button,
+html[data-touch-kiosk="1"] .pill-btn,
+html[data-touch-kiosk="1"] .icon-btn,
+html[data-touch-kiosk="1"] select {
+  min-height: 40px;
+  touch-action: manipulation;
+}
+
+html[data-touch-kiosk="1"] input[type="text"],
+html[data-touch-kiosk="1"] input[type="search"],
+html[data-touch-kiosk="1"] input[type="password"],
+html[data-touch-kiosk="1"] textarea {
+  font-size: 16px !important;
+}
+
+html[data-touch-kiosk="1"] .composer-wrap,
+html[data-touch-kiosk="1"] .composer-box,
+html[data-touch-kiosk="1"] .input-bar {
+  max-width: 100% !important;
+  margin-left: 10px !important;
+  margin-right: 10px !important;
+}
+
+/* Make room when built-in slide-up Touch Keyboard is open */
+html[data-touch-kiosk="1"][data-tk-kbd="open"] .app-shell {
+  height: calc(100vh - var(--tk-kbd-h)) !important;
+}
+
+/* Floating compact kiosk utility pills (keyboard + exit) */
+#tkFloatBar {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 9998;
+  display: none;
+  gap: 8px;
+  align-items: center;
+}
+
+html[data-touch-kiosk="1"] #tkFloatBar {
+  display: flex;
+}
+
+html[data-touch-kiosk="1"][data-tk-kbd="open"] #tkFloatBar {
+  bottom: calc(var(--tk-kbd-h) + 8px);
+}
+
+.tk-fab {
+  min-height: 42px;
+  min-width: 42px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #2b3348);
+  background: var(--surface, #151924);
+  color: var(--text, var(--fg, #e8ecf5));
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  opacity: 0.92;
+}
+
+.tk-fab:active {
+  background: var(--accent, #38bdf8);
+  color: var(--accent-fg, #0b0f16);
+  border-color: var(--accent, #38bdf8);
+}
+
+/* Built-in slide-up Touch Keyboard (theme-synced across all 18 themes) */
+#tkKeyboard {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--tk-kbd-h);
+  z-index: 9999;
+  background: var(--surface, #141923);
+  border-top: 2px solid var(--accent, #38bdf8);
+  padding: 8px 8px 10px;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html[data-touch-kiosk="1"][data-tk-kbd="open"] #tkKeyboard {
+  display: flex;
+}
+
+.tk-row {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.tk-key {
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border, #2b3348);
+  background: var(--bg, #0d1017);
+  color: var(--text, var(--fg, #e8ecf5));
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tk-key.wide { flex: 1.5; font-size: 13px; }
+.tk-key.space { flex: 4.5; font-size: 13px; }
+.tk-key.accent {
+  background: var(--accent, #38bdf8);
+  color: var(--accent-fg, #0b0f16);
+  border-color: var(--accent, #38bdf8);
+  font-weight: 800;
+}
+.tk-key.active {
+  background: var(--accent, #38bdf8);
+  color: var(--accent-fg, #0b0f16);
+  border-color: var(--accent, #38bdf8);
+}
+.tk-key:active {
+  transform: scale(0.96);
+  background: var(--accent, #38bdf8);
+  color: var(--accent-fg, #0b0f16);
+}

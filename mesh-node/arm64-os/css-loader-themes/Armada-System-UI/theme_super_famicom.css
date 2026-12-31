@@ -1,0 +1,24 @@
+/* Armada System UI v1.5.1 — Super Famicom */
+:root {
+  --armada-l-bg: #d9dbe0;
+  --armada-l-surface: #eceef2;
+  --armada-l-card: #cfd3dc;
+  --armada-l-border: rgba(34,38,48,0.20);
+  --armada-l-text: #222630;
+  --armada-l-muted: #555c6e;
+  --armada-l-accent: #6d28d9;
+  --armada-l-accent-fg: #ffffff;
+  --armada-l-pulse-grad: linear-gradient(90deg, #e60012 0.0%, #eab308 25.0%, #009944 50.0%, #005bac 75.0%, #e60012 100%);
+  --armada-l-pulse-glow: rgba(230, 0, 18, 0.45);
+
+  --armada-d-bg: #181a22;
+  --armada-d-surface: #222530;
+  --armada-d-card: #2c3040;
+  --armada-d-border: rgba(167,139,250,0.24);
+  --armada-d-text: #f1f3f8;
+  --armada-d-muted: #a1a8bc;
+  --armada-d-accent: #8b5cf6;
+  --armada-d-accent-fg: #ffffff;
+  --armada-d-pulse-grad: linear-gradient(90deg, #ff2a3c 0.0%, #ffcf00 25.0%, #00d964 50.0%, #2684ff 75.0%, #ff2a3c 100%);
+  --armada-d-pulse-glow: rgba(255, 207, 0, 0.50);
+}

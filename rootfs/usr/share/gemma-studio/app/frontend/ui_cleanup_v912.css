@@ -1,0 +1,759 @@
+/* Gemma Suite v10.5.2 — Clean Layout, Zero-Overlap Menus & Action Feedback */
+:root {
+  --gs912-bg: #0f172a;
+  --gs912-surface: #1e293b;
+  --gs912-border: rgba(148, 163, 184, 0.24);
+  --gs912-text: #e2e8f0;
+  --gs912-muted: #94a3b8;
+  --gs912-accent: #14b8a6;
+  --gs912-accent-strong: #0d9488;
+  --gs912-ok: #10b981;
+  --gs912-warn: #f59e0b;
+  --gs912-err: #ef4444;
+}
+
+/* Keep topbar clean, single-row where possible, zero overlapping controls */
+header.topbar, .topbar {
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+  min-height: 52px;
+  padding: 6px 12px !important;
+  position: relative;
+  z-index: 40;
+}
+.topbar-left, .topbar-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+}
+.topbar-right > button,
+.topbar-right > select,
+.topbar-right > .pill-btn,
+.topbar-right > .icon-btn {
+  flex-shrink: 0;
+}
+
+/* Prevent floating corner buttons from covering sidebar footer or composer Send */
+#gcLaunchBtn,
+button#gcLaunchBtn,
+#gemmaClosetBtn,
+button#gemmaClosetBtn {
+  display: none !important;
+}
+#gsBeginnerBar {
+  display: none !important;
+}
+#gsBeginnerDrawer {
+  right: 16px !important;
+  bottom: 64px !important;
+  z-index: 10200 !important;
+}
+#gemmaPwaPill {
+  bottom: 66px !important;
+  right: 16px !important;
+  z-index: 10150 !important;
+  padding: 6px 10px 6px 12px !important;
+  font-size: 12px !important;
+}
+
+/* Unified single-row collapsible Quick Controls Deck under topbar */
+#gsHomeDeck {
+  margin: 6px 12px 2px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--gs912-border);
+  background: rgba(15, 23, 42, 0.78);
+  color: var(--gs912-text);
+  font-family: system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  z-index: 25;
+  position: relative;
+}
+#gsHomeDeckBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  flex-wrap: wrap;
+}
+.gs912-deck-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 184, 166, 0.45);
+  background: rgba(20, 184, 166, 0.12);
+  color: #5eead4;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gs912-deck-toggle:hover {
+  background: rgba(20, 184, 166, 0.22);
+}
+.gs912-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.gs912-tab {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--gs912-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.gs912-tab:hover {
+  color: var(--gs912-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+.gs912-tab.active {
+  color: #fff;
+  background: rgba(20, 184, 166, 0.22);
+  border-color: rgba(20, 184, 166, 0.55);
+}
+.gs912-mode-badge {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--gs912-muted);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+#gsHomeDeckBody {
+  display: none;
+  padding: 8px 10px 10px 10px;
+  border-top: 1px solid var(--gs912-border);
+  background: rgba(2, 6, 23, 0.35);
+}
+#gsHomeDeck.open #gsHomeDeckBody {
+  display: block;
+}
+.gs912-pane {
+  display: none;
+}
+.gs912-pane.active {
+  display: block;
+}
+#gsHomeDeckBody #gsHomePairBar,
+#gsHomeDeckBody #gsBalanceBar,
+#gsHomeDeckBody #gsSwarmTrace,
+#gsHomeDeckBody #gsTelemetryPanel {
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+#gsHomeDeckBody #gsSwarmTrace {
+  display: block !important;
+}
+
+/* Single unified bottom-right Tools pill + clean popover menu */
+#gsDock {
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  z-index: 10100;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+#gsDock > * {
+  pointer-events: auto;
+}
+#gsToolsHubBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 184, 166, 0.55);
+  background: rgba(15, 23, 42, 0.94);
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.42);
+}
+#gsToolsHubBtn:hover {
+  background: #0f766e;
+  border-color: #2dd4bf;
+}
+#gsToolsHubBtn .gs912-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #14b8a6;
+}
+#gsToolsMenu {
+  display: none;
+  width: 248px;
+  background: rgba(15, 23, 42, 0.97);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 13px;
+  padding: 8px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #e2e8f0;
+}
+#gsToolsMenu.open {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gs912-menu-hdr {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  padding: 4px 8px 3px 8px;
+}
+.gs912-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #f1f5f9;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+.gs912-menu-item:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+.gs912-menu-sub {
+  font-size: 10.5px;
+  color: #5eead4;
+  font-weight: 600;
+}
+.gs912-menu-sep {
+  height: 1px;
+  background: rgba(148, 163, 184, 0.18);
+  margin: 4px 6px;
+}
+
+/* Global Toast Stack (top-center, never blocks clicks underneath) */
+#gsToastStack {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 11000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+  max-width: min(520px, calc(100vw - 24px));
+}
+.gs912-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  border-radius: 11px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  animation: gs912SlideIn 0.18s ease-out;
+}
+.gs912-toast.ok { border-color: rgba(16, 185, 129, 0.7); background: rgba(6, 44, 34, 0.96); color: #d1fae5; }
+.gs912-toast.warn { border-color: rgba(245, 158, 11, 0.75); background: rgba(54, 34, 6, 0.96); color: #fef3c7; }
+.gs912-toast.err { border-color: rgba(239, 68, 68, 0.8); background: rgba(56, 14, 18, 0.96); color: #fee2e2; }
+.gs912-toast.info { border-color: rgba(56, 189, 248, 0.65); background: rgba(10, 30, 52, 0.96); color: #e0f2fe; }
+@keyframes gs912SlideIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Google Sign-In Drag-and-Drop Zone + 3-Step Progress Tracker */
+.gsa-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.gsa-step-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.gsa-step-pill.done {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.5);
+}
+.gsa-step-pill.active {
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+.gsa-dropzone {
+  margin-top: 10px;
+  padding: 14px 12px;
+  border-radius: 10px;
+  border: 2px dashed rgba(148, 163, 184, 0.42);
+  background: rgba(2, 6, 23, 0.38);
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.gsa-dropzone.dragover {
+  border-color: #2dd4bf;
+  background: rgba(20, 184, 166, 0.16);
+  transform: scale(1.01);
+}
+.gsa-dropzone.loaded-ok {
+  border-color: rgba(16, 185, 129, 0.78);
+  border-style: solid;
+  background: rgba(16, 185, 129, 0.10);
+}
+.gsa-dropzone.loaded-err {
+  border-color: rgba(239, 68, 68, 0.78);
+  border-style: solid;
+  background: rgba(239, 68, 68, 0.10);
+}
+.gsa-file-status {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gsa-file-status.ok {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  color: #d1fae5;
+}
+.gsa-file-status.warn {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fef3c7;
+}
+.gsa-file-status.err {
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #fee2e2;
+}
+@keyframes gs912Pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.65); }
+  50% { box-shadow: 0 0 0 6px rgba(45, 212, 191, 0); }
+}
+.gsa-btn.ready-pulse {
+  animation: gs912Pulse 1.6s infinite;
+  background: #0d9488 !important;
+  border-color: #2dd4bf !important;
+  color: #fff !important;
+}
+
+/* === Gemma Suite v10.5.2 — Ultra-Clean Simple Mode, Quick-Start Cards & Old-PC Speed === */
+
+/* Old-computer scroll speed: skip layout/paint for off-screen chat history items */
+#historyList > * {
+  content-visibility: auto;
+  contain-intrinsic-size: 48px;
+}
+
+/* In Simple Mode, hide technical jargon controls so a 10-year-old sees only what matters */
+body.gemma-simple-mode #homeCadTools,
+body.gemma-simple-mode #homeAdvisorTools,
+body.gemma-simple-mode #gsMenuUndockBtn,
+body.gemma-simple-mode #statusChipBtn {
+  display: none !important;
+}
+body.gemma-simple-mode #gsHomeDeck {
+  margin-top: 4px;
+}
+
+/* Friendly 4-Card Quick-Start Grid on empty home screen */
+#gsStarterCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 780px;
+  margin: 14px auto 6px auto;
+  padding: 0 4px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.gs914-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f1f5f9;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.gs914-card:hover,
+.gs914-card:focus-visible {
+  border-color: #2dd4bf;
+  background: rgba(15, 118, 110, 0.22);
+  transform: translateY(-1px);
+  outline: none;
+}
+.gs914-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.gs914-card-desc {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #94a3b8;
+}
+.gs914-simple-hint {
+  font-size: 11.5px;
+  color: #94a3b8;
+  text-align: center;
+  margin-top: 6px;
+}
+
+/* === Gemma Suite v10.5.2 — 3-Tier Kid / Basic / Pro Mode Switcher === */
+#gsModeSeg {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.gs9141-seg-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s;
+}
+.gs9141-seg-btn:hover {
+  color: #f1f5f9;
+}
+.gs9141-seg-btn.active[data-tier="beginner"] {
+  background: #10b981;
+  color: #052e16;
+}
+.gs9141-seg-btn.active[data-tier="standard"] {
+  background: #0d9488;
+  color: #f0fdfa;
+}
+.gs9141-seg-btn.active[data-tier="pro"] {
+  background: #6366f1;
+  color: #fff;
+}
+
+/* BEGINNER MODE: Focused, trimmed-down version of the main app (zero clutter) */
+body.gemma-tier-beginner #gsDeckToggleBtn,
+body.gemma-tier-beginner .gs912-tabs,
+body.gemma-tier-beginner #gsHomeDeckBody,
+body.gemma-tier-beginner #homeStudioDock,
+body.gemma-tier-beginner #statusChipBtn,
+body.gemma-tier-beginner #gsMenuUndockBtn,
+body.gemma-tier-beginner #openBackupBtn,
+body.gemma-tier-beginner #gsMenuClosetBtn,
+body.gemma-tier-beginner #gsMenuDevicesBtn {
+  display: none !important;
+}
+
+/* STANDARD MODE: Full features usable (Swarm, CAD, Advisor, Pair & Sync, Compute, Telemetry tab)
+   with noisy floating status pills tucked away and Quick Controls collapsed by default */
+body.gemma-tier-standard #statusChipBtn,
+body.gemma-tier-standard #gsMenuUndockBtn {
+  display: none !important;
+}
+body.gemma-tier-standard .gs912-tab,
+body.gemma-tier-standard #homeCadTools,
+body.gemma-tier-standard #homeAdvisorTools {
+  display: inline-flex;
+}
+
+/* PRO MODE: Everything expanded & visible upfront — live status chip, Undock, all dials & telemetry */
+body.gemma-tier-pro .gs912-tab,
+body.gemma-tier-pro #homeCadTools,
+body.gemma-tier-pro #homeAdvisorTools,
+body.gemma-tier-pro #statusChipBtn,
+body.gemma-tier-pro #gsMenuUndockBtn {
+  display: inline-flex;
+}
+
+
+/* theme-bound v12.4.0: ensures ALL 18 Gemma Studio themes color deck, menu, mode switcher & starter cards */
+#gsHomeDeck, .gs912-menu, #gsStarterCards .gs914-card {
+  background: var(--bg-elev) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+.gs912-menu-item, .gs914-card-sub, .gs912-menu-sub {
+  color: var(--muted) !important;
+}
+.gs912-menu-item:hover, .gs912-tab:hover, #gsStarterCards .gs914-card:hover {
+  background: var(--bg-panel) !important;
+  border-color: var(--accent) !important;
+}
+.gs9141-seg-btn.active {
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+
+/* === Gemma Suite v10.5.2 — UI Elegance & Declutter Pass === */
+:root {
+  --gs-radius-lg: 14px;
+  --gs-radius-md: 10px;
+  --gs-gap-clean: 10px;
+}
+.gs-deduped-hidden {
+  display: none !important;
+}
+/* Restraint: calmer borders and cleaner spacing for main shell */
+.topbar, header.top-bar, #topbar {
+  gap: 8px;
+  backdrop-filter: blur(12px);
+}
+.modal-card, .panel-card, .rack-card {
+  border-radius: var(--gs-radius-lg);
+}
+/* Single crisp visual highlight for the unified Fleet Rack trigger */
+[data-fleet-unified="1"] {
+  border-color: var(--accent, #6366f1);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #6366f1) 30%, transparent);
+}
+/* Clean focus rings across keyboard and touch navigation */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent, #6366f1);
+  outline-offset: 2px;
+}
+/* Hide redundant double dividers in collapsed/simple menus */
+.menu-divider + .menu-divider,
+hr + hr {
+  display: none;
+}
+
+
+/* === v10.5.2: Clean Text Selection & One-Click Copy Controls === */
+.msg-bubble,
+.msg-bubble .md-body,
+.msg-bubble .md-body *,
+.thinking-box .thinking-content,
+.tool-card .tool-detail,
+.msg-row.user .msg-bubble > div {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  cursor: text;
+}
+.thinking-box summary,
+.tool-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gs-copy-btn {
+  appearance: none;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.3));
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+  color: var(--text, #e2e8f0);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.gs-copy-btn:hover {
+  background: var(--bg-hover, rgba(99, 102, 241, 0.22));
+  border-color: var(--accent, #6366f1);
+}
+.gs-copy-btn.copied {
+  border-color: var(--good, #10b981);
+  color: var(--good, #10b981);
+}
+.gs-msg-copy-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+
+/* === v10.5.2: Single Clean Top Bar, Right Notifications Sidebar, Unified Mesh & High-Contrast Controls === */
+
+/* 1. Kill floating Rack FAB so it NEVER covers menus or the notification close button */
+#fleetRackToggleBtn,
+.gs-rack-docked-hidden {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* 2. Collapse redundant stacked sub-bars (folded into unified Settings & Mesh menus) */
+.v104-hidden-redundant {
+  display: none !important;
+}
+
+/* 3. Notifications -> Right Slide-Over Sidebar (mirrors left chat history sidebar) */
+#notifDrawer {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: auto !important;
+  width: min(380px, 94vw) !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  border-top: none !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  border-left: 1px solid var(--border-strong, var(--border, rgba(148,163,184,0.28))) !important;
+  background: var(--bg-panel, var(--bg-elev, #131823)) !important;
+  color: var(--text, #f1f5f9) !important;
+  z-index: 9400 !important;
+  overflow-y: auto !important;
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.52) !important;
+  padding: 16px !important;
+}
+#notifDrawer.hidden {
+  display: none !important;
+}
+
+/* 4. Fix washed-out contrast on Notifications & Copy buttons in all dark themes */
+#notifDrawer button,
+#notifMarkReadBtn,
+#notifClearBtn,
+#notifRescanBtn,
+#notifCloseBtn,
+.gs-copy-btn {
+  background: var(--surface-2, rgba(30, 41, 59, 0.92)) !important;
+  color: var(--text, #f8fafc) !important;
+  border: 1px solid var(--border-strong, rgba(148, 163, 184, 0.42)) !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+#notifDrawer button:hover,
+.gs-copy-btn:hover {
+  background: var(--bg-hover, rgba(99, 102, 241, 0.28)) !important;
+  border-color: var(--accent, #6366f1) !important;
+  color: #ffffff !important;
+}
+#notifCloseBtn {
+  min-width: 32px !important;
+  min-height: 32px !important;
+  font-weight: 700 !important;
+  position: relative !important;
+  z-index: 2 !important;
+}
+
+/* 5. Clean consolidated Settings popover & inline setup-guide cards */
+#gsV104SettingsBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
+  background: var(--surface-2, rgba(30, 41, 59, 0.85));
+  color: var(--text, #f1f5f9);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#gsV104SettingsBtn:hover {
+  border-color: var(--accent, #6366f1);
+  background: var(--bg-hover, rgba(99, 102, 241, 0.24));
+}
+#gsV104SettingsMenu {
+  position: fixed;
+  top: 56px;
+  right: 16px;
+  width: min(340px, 92vw);
+  max-height: 78vh;
+  overflow-y: auto;
+  background: var(--bg-panel, var(--bg-elev, #131823));
+  color: var(--text, #f1f5f9);
+  border: 1px solid var(--border-strong, rgba(148, 163, 184, 0.35));
+  border-radius: 14px;
+  padding: 12px;
+  z-index: 9450;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+#gsV104SettingsMenu.hidden { display: none !important; }
+.gs-v104-menu-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-weight: 700; font-size: 13px; margin-bottom: 10px;
+  padding-bottom: 8px; border-bottom: 1px solid var(--border, rgba(148,163,184,0.2));
+}
+.gs-v104-item {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 10px; margin-bottom: 5px; border-radius: 9px;
+  background: var(--surface-2, rgba(30, 41, 59, 0.65));
+  color: var(--text, #f1f5f9);
+  border: 1px solid var(--border, rgba(148,163,184,0.22));
+  font-size: 12.5px; font-weight: 600; cursor: pointer; text-align: left;
+}
+.gs-v104-item:hover {
+  border-color: var(--accent, #6366f1);
+  background: var(--bg-hover, rgba(99, 102, 241, 0.22));
+}
+.gs-v104-guide {
+  margin-top: 8px; padding: 8px 10px; border-radius: 9px;
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.26);
+  font-size: 11.5px; line-height: 1.45;
+  color: var(--text, #e2e8f0);
+}
+.gs-v104-guide summary { cursor: pointer; font-weight: 700; color: var(--accent, #818cf8); }
+.gs-v104-guide ol { margin: 6px 0 0 18px; padding: 0; }
+.gs-v104-guide code { font-size: 11px; padding: 1px 4px; border-radius: 4px; background: rgba(0,0,0,0.3); }
+
+/* Keep single popover clean and bounded inside viewport */
+#boostPopover, #autoEscalatePopover, #meshPopover {
+  max-height: 78vh !important;
+  overflow-y: auto !important;
+  z-index: 9300 !important;
+}

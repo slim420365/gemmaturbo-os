@@ -1,0 +1,24 @@
+/* Armada System UI v1.5.1 — Obsidian */
+:root {
+  --armada-l-bg: #f4f6fb;
+  --armada-l-surface: #ffffff;
+  --armada-l-card: #e8edf7;
+  --armada-l-border: rgba(15,23,42,0.14);
+  --armada-l-text: #0f172a;
+  --armada-l-muted: #475569;
+  --armada-l-accent: #4f46e5;
+  --armada-l-accent-fg: #ffffff;
+  --armada-l-pulse-grad: linear-gradient(90deg, #2563eb 0.0%, #0891b2 33.3%, #6366f1 66.7%, #2563eb 100%);
+  --armada-l-pulse-glow: rgba(37, 99, 235, 0.45);
+
+  --armada-d-bg: #0c0f16;
+  --armada-d-surface: #131823;
+  --armada-d-card: #181e2c;
+  --armada-d-border: rgba(255,255,255,0.11);
+  --armada-d-text: #f1f5f9;
+  --armada-d-muted: #94a3b8;
+  --armada-d-accent: #6366f1;
+  --armada-d-accent-fg: #ffffff;
+  --armada-d-pulse-grad: linear-gradient(90deg, #3b82f6 0.0%, #06b6d4 33.3%, #818cf8 66.7%, #3b82f6 100%);
+  --armada-d-pulse-glow: rgba(56, 189, 248, 0.55);
+}
