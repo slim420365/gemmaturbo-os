@@ -1,14 +1,6 @@
 #!/bin/sh
 # GemmaTurbo OS v4.3.4 — Automated Decky Loader, CSS Loader & Unified Steam Theme Installer
-# 100% $HOME / SD-card isolated where possible; graceful fallback if offline or non-sudo.
-# Usage:
-#   setup-decky-and-movies.sh --install-all    # One-shot: Decky Loader + CSS Loader + all 8 GemmaTurbo themes
-#   setup-decky-and-movies.sh --install-decky  # Install/update Decky Loader only
-#   setup-decky-and-movies.sh --install-css    # Install/update CSS Loader + all 8 GemmaTurbo themes
-#   setup-decky-and-movies.sh --css-backup-on  # Enable CSS Loader theme sync
-#   setup-decky-and-movies.sh --css-backup-off # Disable CSS Loader theme sync
-#   setup-decky-and-movies.sh --disable        # Kill-switch if a Steam update breaks CEF injection
-#   setup-decky-and-movies.sh --enable         # Re-enable Decky integration
+# Handles root-owned ~/homebrew/plugins cleanly via sudo when needed, and always installs all 8 themes.
 set -eu
 
 NODE_DIR="${GEMMA_NODE_DIR:-$HOME/.local/share/gemma-node}"
@@ -21,7 +13,12 @@ HB_THEMES="$HB_ROOT/themes"
 HB_PLUGINS="$HB_ROOT/plugins"
 HB_SERVICES="$HB_ROOT/services"
 
-mkdir -p "$HOME/.config/gemma-thor" "$MOVIES_DIR" "$HB_THEMES" "$HB_PLUGINS" "$HB_SERVICES"
+mkdir -p "$HOME/.config/gemma-thor" "$MOVIES_DIR" 2>/dev/null || true
+if [ -d "$HB_ROOT" ] && [ ! -w "$HB_ROOT" ] && command -v sudo >/dev/null 2>&1; then
+  sudo mkdir -p "$HB_THEMES" "$HB_PLUGINS" "$HB_SERVICES" || true
+else
+  mkdir -p "$HB_THEMES" "$HB_PLUGINS" "$HB_SERVICES" 2>/dev/null || true
+fi
 
 enable_steam_cef() {
   for sdir in "$HOME/.steam/steam" "$HOME/.local/share/Steam"; do
@@ -50,10 +47,9 @@ install_decky_loader() {
   TMP_DECKY="$(mktemp -d)"
   if curl -fsSL "https://github.com/SteamDeckHomebrew/decky-loader/releases/latest/download/install_release.sh" -o "$TMP_DECKY/install_release.sh"; then
     chmod +x "$TMP_DECKY/install_release.sh"
-    # Run official installer; never abort the whole GemmaTurbo install if sudo/systemd differs on ARM64
-    sh "$TMP_DECKY/install_release.sh" || echo "[WARN] Official Decky installer exited non-zero (user-space ~/homebrew staging preserved)."
+    sh "$TMP_DECKY/install_release.sh" || echo "[WARN] Decky installer exited non-zero (continuing with CSS Loader & themes)."
   else
-    echo "[WARN] Could not download Decky Loader installer (offline?). Re-run: $0 --install-all"
+    echo "[WARN] Could not download Decky Loader installer (offline?)."
   fi
   rm -rf "$TMP_DECKY"
 }
@@ -88,27 +84,39 @@ PYURL
   if curl -fsSL "$CSS_URL" -o "$TMP_CSS/SDH-CssLoader.zip"; then
     mkdir -p "$TMP_CSS/extract"
     unzip -qo "$TMP_CSS/SDH-CssLoader.zip" -d "$TMP_CSS/extract"
-    if [ -d "$TMP_CSS/extract/SDH-CssLoader" ]; then
-      rm -rf "$HB_PLUGINS/SDH-CssLoader"
-      cp -a "$TMP_CSS/extract/SDH-CssLoader" "$HB_PLUGINS/SDH-CssLoader"
-    else
-      mkdir -p "$HB_PLUGINS/SDH-CssLoader"
-      cp -a "$TMP_CSS/extract/." "$HB_PLUGINS/SDH-CssLoader/"
+    SUDO_CMD=""
+    if [ ! -w "$HB_PLUGINS" ] && command -v sudo >/dev/null 2>&1; then
+      SUDO_CMD="sudo"
     fi
-    chmod -R a+rX "$HB_PLUGINS/SDH-CssLoader" 2>/dev/null || true
-    echo "[OK] CSS Loader plugin installed at $HB_PLUGINS/SDH-CssLoader"
+    $SUDO_CMD mkdir -p "$HB_PLUGINS" || true
+    $SUDO_CMD rm -rf "$HB_PLUGINS/SDH-CssLoader" || true
+    if [ -d "$TMP_CSS/extract/SDH-CssLoader" ]; then
+      $SUDO_CMD cp -a "$TMP_CSS/extract/SDH-CssLoader" "$HB_PLUGINS/SDH-CssLoader" || echo "[WARN] Could not copy SDH-CssLoader (check sudo permissions)."
+    else
+      $SUDO_CMD mkdir -p "$HB_PLUGINS/SDH-CssLoader" || true
+      $SUDO_CMD cp -a "$TMP_CSS/extract/." "$HB_PLUGINS/SDH-CssLoader/" || echo "[WARN] Could not copy SDH-CssLoader (check sudo permissions)."
+    fi
+    $SUDO_CMD chmod -R a+rX "$HB_PLUGINS/SDH-CssLoader" 2>/dev/null || true
+    if [ -d "$HB_PLUGINS/SDH-CssLoader" ]; then
+      echo "[OK] CSS Loader plugin installed at $HB_PLUGINS/SDH-CssLoader"
+    fi
   else
-    echo "[WARN] Could not download SDH-CssLoader (offline?). Themes are still staged in $HB_THEMES."
+    echo "[WARN] Could not download SDH-CssLoader (offline?). Staging themes anyway."
   fi
   rm -rf "$TMP_CSS"
 }
 
 install_gemma_css_themes() {
   echo "[Themes] Installing all 8 GemmaTurbo CSS Loader themes into $HB_THEMES ..."
-  if [ -d "$BUNDLED_THEMES" ]; then
-    cp -a "$BUNDLED_THEMES/." "$HB_THEMES/"
+  if [ ! -w "$HB_THEMES" ] && command -v sudo >/dev/null 2>&1; then
+    sudo mkdir -p "$HB_THEMES" || true
+    sudo chown -R "$(id -un):$(id -gn)" "$HB_THEMES" 2>/dev/null || true
+  else
+    mkdir -p "$HB_THEMES" 2>/dev/null || true
   fi
-  # Pre-activate flagship GemmaTurbo Obsidian in CSS Loader config if no user config exists yet
+  if [ -d "$BUNDLED_THEMES" ]; then
+    cp -a "$BUNDLED_THEMES/." "$HB_THEMES/" || (command -v sudo >/dev/null 2>&1 && sudo cp -a "$BUNDLED_THEMES/." "$HB_THEMES/") || true
+  fi
   CFG_USER="$HB_THEMES/config_USER.json"
   if [ ! -f "$CFG_USER" ]; then
     cat > "$CFG_USER" << 'JSONCFG'
@@ -123,6 +131,9 @@ JSONCFG
   fi
   [ -f "$CFG_PY" ] && python3 "$CFG_PY" set decky.css_loader_backup true >/dev/null 2>&1 || true
   [ -f "$SYNC_PY" ] && python3 "$SYNC_PY" --css-loader >/dev/null 2>&1 || true
+  if command -v sudo >/dev/null 2>&1; then
+    sudo systemctl restart plugin_loader 2>/dev/null || true
+  fi
   echo "[OK] Installed 8 GemmaTurbo SteamOS/Armada themes (default active: GemmaTurbo Obsidian)."
 }
 
@@ -166,5 +177,3 @@ case "${1:-prep}" in
 esac
 
 echo "[OK] Decky + CSS Loader + GemmaTurbo Themes ready."
-echo "     Decky plugins: $HB_PLUGINS | CSS Loader themes: $HB_THEMES"
-echo "     Boot movies:   $MOVIES_DIR"

@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# GemmaTurbo OS v4.3.4 — Unified gemma-doctor wrapper
+# GemmaTurbo OS v4.3.4 — Unified gemma-doctor wrapper (auto-uses Studio venv Python when available)
 set -euo pipefail
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MESH_DIR="$(cd "${SELF_DIR}/.." && pwd)"
-PYTHONPATH="${MESH_DIR}:${PYTHONPATH:-}" python3 - "$@" <<'PY'
+STUDIO_DIR="${GEMMA_STUDIO_DIR:-$HOME/.local/share/gemma-studio}"
+DOC_PY="python3"
+if [[ -x "${STUDIO_DIR}/.venv/bin/python" ]]; then
+  DOC_PY="${STUDIO_DIR}/.venv/bin/python"
+elif [[ -x "${STUDIO_DIR}/venv/bin/python" ]]; then
+  DOC_PY="${STUDIO_DIR}/venv/bin/python"
+fi
+PYTHONPATH="${MESH_DIR}:${PYTHONPATH:-}" "$DOC_PY" - "$@" <<'PY'
 import json, sys
 from gemma_core.doctor import run_doctor
 res = run_doctor()
