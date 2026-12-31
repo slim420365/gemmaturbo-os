@@ -1,0 +1,67 @@
+{
+  "name": "GemmaTurbo Caliber Steel",
+  "author": "GemmaTurbo OS v4.3.4",
+  "version": "v4.3.4",
+  "manifest_version": 5,
+  "target": "System-Wide",
+  "description": "Precision tactical gunmetal & sky-blue interface matching Gemma Studio Caliber Steel.",
+  "inject": {
+    "shared.css": [
+      "SP",
+      "MainMenu",
+      "QuickAccess",
+      "BigPicture"
+    ],
+    "bigpicture.css": [
+      "SP",
+      "BigPicture"
+    ],
+    "quickaccess.css": [
+      "QuickAccess"
+    ],
+    "mainmenu.css": [
+      "MainMenu"
+    ],
+    "keyboard.css": [
+      "Keyboard"
+    ]
+  },
+  "patches": {
+    "Focus Ring Glow": {
+      "type": "dropdown",
+      "default": "Standard",
+      "values": {
+        "Standard": {
+          "glow_std.css": [
+            "SP",
+            "BigPicture",
+            "QuickAccess",
+            "MainMenu"
+          ]
+        },
+        "Subtle": {
+          "glow_subtle.css": [
+            "SP",
+            "BigPicture",
+            "QuickAccess",
+            "MainMenu"
+          ]
+        },
+        "Off": {}
+      }
+    },
+    "Rounded Game Tiles": {
+      "type": "checkbox",
+      "default": "Yes",
+      "values": {
+        "Yes": {
+          "rounded_tiles.css": [
+            "SP",
+            "BigPicture"
+          ]
+        },
+        "No": {}
+      }
+    }
+  }
+}

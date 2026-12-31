@@ -1,0 +1,31 @@
+#!/bin/sh
+# /etc/local.d/gemma-appliance.start — OpenRC Boot Script for Alpine / postmarketOS
+# Turns an any postmarketOS ARM64 Linux device into a dedicated GemmaTurbo OS:
+#   1. Brings up zero-adapter USB-C Gadget Ethernet (10.77.0.2/24)
+#   2. Advertises node on Wi-Fi LAN via Avahi mDNS (_gemma-node._tcp)
+#   3. Starts Gemma Node Agent v9.6.5 (Vulkan llama-server + rpc-server)
+#   4. Launches fullscreen OLED kiosk UI via lightweight `cage` Wayland compositor (~20 MB RAM)
+
+NODE_DIR="/opt/gemma-node"
+[ -d "$NODE_DIR" ] || exit 0
+
+export PATH="$NODE_DIR/bin:/usr/local/bin:/usr/bin:/bin"
+
+# 1. USB-C Gadget Ethernet (direct 5 Gbps link to host PC 10.77.0.1)
+if [ -x "$NODE_DIR/arm64-os/setup-usb-gadget-ncm.sh" ]; then
+  sh "$NODE_DIR/arm64-os/setup-usb-gadget-ncm.sh" >/var/log/gemma-usb-ncm.log 2>&1 || true
+fi
+
+# 2. Advertise on local Wi-Fi LAN via mDNS
+if command -v avahi-publish >/dev/null 2>&1; then
+  avahi-publish -s "$(hostname)-Gemma" _gemma-node._tcp 8790 >/dev/null 2>&1 &
+fi
+
+# 3. Start Gemma Node Agent v9.6.5
+python3 "$NODE_DIR/gemma_node_agent.py" --name "$(hostname)" --mode offload >/var/log/gemma-node.log 2>&1 &
+
+# 4. Optional fullscreen OLED kiosk (runs only if `cage` + `chromium` are installed)
+if command -v cage >/dev/null 2>&1 && command -v chromium >/dev/null 2>&1; then
+  sleep 2
+  su - user -c 'WLR_LIBINPUT_NO_DEVICES=1 cage -s -- chromium --kiosk --no-first-run --disable-infobars http://127.0.0.1:8790/' >/var/log/gemma-kiosk.log 2>&1 &
+fi

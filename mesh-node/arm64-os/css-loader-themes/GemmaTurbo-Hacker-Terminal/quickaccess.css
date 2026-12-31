@@ -1,0 +1,20 @@
+/* GemmaTurbo Hacker Terminal — Quick Access Menu & Decky Plugin Drawer */
+[class*="quickaccessmenu_QuickAccessMenu_"],
+[class*="quickaccessmenu_PanelOuterNav_"],
+[class*="quickaccessmenu_TabContentColumn_"] {
+  background: var(--gt-elev) !important;
+  border-left: 1px solid var(--gt-border) !important;
+  color: var(--gt-text) !important;
+}
+
+[class*="quickaccessmenu_Tab_"][class*="Selected"],
+[class*="quickaccessmenu_Tab_"].gpfocus {
+  background: var(--gt-accent) !important;
+  color: var(--gt-accent-fg) !important;
+  border-radius: 8px !important;
+}
+
+[class*="gamepaddialog_Field_"].gpfocus {
+  background: var(--gt-panel) !important;
+  border-left: 3px solid var(--gt-accent) !important;
+}

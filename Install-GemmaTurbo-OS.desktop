@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install GemmaTurbo OS v4.3.4
+Comment=One-Click Installer for GemmaTurbo OS v4.3.4 + Full-Fat Gemma Studio v12.3.4 (Armada OS / SD-Card Only)
+Exec=bash -c 'cd "$(dirname "%k")" && bash "./Install-GemmaTurbo-OS.sh"'
+Icon=system-software-install
+Terminal=true
+Categories=System;Utility;

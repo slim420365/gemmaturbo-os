@@ -1,0 +1,13 @@
+/* GemmaTurbo Arctic Violet — Main Steam Menu */
+[class*="mainmenu_Menu_"],
+[class*="mainmenu_Item_"] {
+  background: var(--gt-elev) !important;
+  color: var(--gt-text) !important;
+}
+
+[class*="mainmenu_Item_"].gpfocus,
+[class*="mainmenu_Item_"][class*="Active"] {
+  background: var(--gt-accent) !important;
+  color: var(--gt-accent-fg) !important;
+  border-radius: 10px !important;
+}

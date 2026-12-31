@@ -1,0 +1,70 @@
+/* GemmaTurbo Hacker Terminal — System-Wide SteamOS / Armada Game Mode Tokens (GemmaTurbo OS v4.3.4) */
+:root {
+  --gt-bg: #040805;
+  --gt-elev: #071009;
+  --gt-panel: #0b180e;
+  --gt-border: rgba(34,255,102,0.24);
+  --gt-text: #d9ffe5;
+  --gt-muted: #4ade80;
+  --gt-accent: #22ff66;
+  --gt-accent-2: #22ff66;
+  --gt-accent-fg: #0b0f16;
+  --gt-glow: rgba(34,255,102,0.45);
+
+  /* Steam Big Picture / GamepadUI core CSS variable overrides */
+  --gpSystemDarkestGrey: var(--gt-bg) !important;
+  --gpSystemDarkerGrey: var(--gt-bg) !important;
+  --gpSystemDarkGrey: var(--gt-elev) !important;
+  --gpSystemGrey: var(--gt-panel) !important;
+  --gpSystemLightGrey: var(--gt-muted) !important;
+  --gpSystemLighterGrey: var(--gt-text) !important;
+  --gpSystemLightestGrey: var(--gt-text) !important;
+  --gpBackground-DarkSoft: var(--gt-bg) !important;
+  --gpBackground-DarkHard: var(--gt-bg) !important;
+  --gpBackground-Neutral-10: var(--gt-elev) !important;
+  --gpBackground-Neutral-20: var(--gt-panel) !important;
+  --gpColor-Blue: var(--gt-accent) !important;
+  --gpColor-BlueHi: var(--gt-accent) !important;
+  --gpColor-Green: var(--gt-accent-2) !important;
+  --gpColor-GreenHi: var(--gt-accent-2) !important;
+  --gpStoreDarkGrey: var(--gt-bg) !important;
+  --gpStoreDarkerGrey: var(--gt-bg) !important;
+  --gpStoreLightGrey: var(--gt-panel) !important;
+  --gpFocusRingColor: var(--gt-accent) !important;
+}
+
+html, body, #root,
+[class*="gamepadui_BasicHome_"],
+[class*="steamdesktop_OuterFrame_"],
+[class*="mainmenu_"],
+[class*="quickaccessmenu_"] {
+  background-color: var(--gt-bg) !important;
+  color: var(--gt-text) !important;
+}
+
+/* Global Buttons & Primary Actions */
+button.DialogButton.Primary,
+[class*="appactionbutton_Green_"],
+[class*="appactionbutton_PlayButton_"] {
+  background: var(--gt-accent) !important;
+  color: var(--gt-accent-fg) !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+}
+
+button.DialogButton:not(.Primary),
+[class*="gamepadui_Button_"] {
+  background-color: var(--gt-panel) !important;
+  color: var(--gt-text) !important;
+  border: 1px solid var(--gt-border) !important;
+  border-radius: 10px !important;
+}
+
+/* Unified Header & Footer Bars */
+[class*="header_Header_"],
+[class*="footer_BasicFooter_"],
+[class*="gamepadui_GamepadHeader_"] {
+  background: var(--gt-elev) !important;
+  border-color: var(--gt-border) !important;
+  color: var(--gt-text) !important;
+}
