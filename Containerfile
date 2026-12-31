@@ -1,8 +1,8 @@
-# GemmaTurbo OS v5.0.0 — AYN Thor Native bootc Image
+# GemmaTurbo OS v5.0.1 — AYN Thor Native bootc Image
 FROM ghcr.io/armada-os/armada:beta
 
 LABEL org.opencontainers.image.title="GemmaTurbo OS (AYN Thor)" \
-      org.opencontainers.image.version="5.0.0" \
+      org.opencontainers.image.version="5.0.1" \
       org.opencontainers.image.description="AYN Thor native bootc OS layer on Armada OS with dual-screen QtWebEngine Gemma Studio, Ollama ARM64/Vulkan, Decky QAM control, RGB AI sync, and Clamshell Accelerator mode." \
       org.opencontainers.image.source="https://github.com/slim420365/gemmaturbo-os"
 
@@ -35,14 +35,14 @@ RUN python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py
 
 # 5. Permissions, OS metadata, and systemd service enablement
 RUN set -euo pipefail; \
-    chmod 0755 /usr/bin/gemmaturbo-studio /usr/bin/gemmaturbo-bottom-deck \
+    chmod 0440 /etc/sudoers.d/gemmaturbo; chmod 0755 /usr/bin/gemmaturbo-studio /usr/bin/gemmaturbo-bottom-deck \
                /usr/bin/gemmaturbo-ctl /usr/bin/gemmaturbo-hw /usr/bin/gemmaturbo-os-update \
                /usr/libexec/gemmaturbo/gemmaturbo-user-sync \
                /usr/libexec/gemmaturbo/gemmaturbo-rgb-daemon \
                /usr/libexec/gemmaturbo/gemmaturbo-lid-guard \
                /usr/libexec/gemmaturbo/bake-decky-plugins.py; \
     mkdir -p /usr/lib/gemmaturbo; \
-    printf '%s\n' "5.0.0" > /usr/lib/gemmaturbo/version; \
+    printf '%s\n' "5.0.1" > /usr/lib/gemmaturbo/version; \
     systemctl enable gemmaturbo-user-sync.service gemmaturbo-rgb-daemon.service gemmaturbo-lid-guard.service tailscaled.service; \
-    sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="GemmaTurbo OS 5.0.0 (AYN Thor \/ Armada)"/' /usr/lib/os-release || true; \
+    sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="GemmaTurbo OS 5.0.1 (AYN Thor \/ Armada)"/' /usr/lib/os-release || true; \
     bootc container lint || true

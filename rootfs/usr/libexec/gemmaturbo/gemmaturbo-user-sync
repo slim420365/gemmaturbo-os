@@ -60,3 +60,16 @@ chown -R "${USER_NAME}:${USER_NAME}" "${HB}/themes" "${HB}/data" \
     "${DESKTOP_DIR}/Gemma-Studio.desktop" \
     "${HOME_DIR}/.config/gemmaturbo" \
     "${HOME_DIR}/.local/share/gemma-studio" 2>/dev/null || true
+
+# 5. Purge stale manual user systemd unit overrides so baked /usr/lib/systemd/user units always win
+rm -f "${HOME_DIR}/.config/systemd/user/gemma-studio.service" \
+      "${HOME_DIR}/.config/systemd/user/ollama.service" \
+      "${HOME_DIR}/.config/systemd/user/default.target.wants/gemma-studio.service" \
+      "${HOME_DIR}/.config/systemd/user/default.target.wants/ollama.service"
+
+# 6. Wire omnipresent Thor Bottom AI Deck into Steam Game Mode (replacing Armada's bottom Plasma shell)
+mkdir -p "${HOME_DIR}/.config/systemd/user/gamescope-session-plus@steam.service.wants"
+rm -f "${HOME_DIR}/.config/systemd/user/gamescope-session-plus@steam.service.wants/armada-bottom-screen.service"
+ln -sfn /usr/lib/systemd/user/gemmaturbo-bottom-deck-gamemode.service \
+        "${HOME_DIR}/.config/systemd/user/gamescope-session-plus@steam.service.wants/gemmaturbo-bottom-deck-gamemode.service"
+chown -R "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.config/systemd" 2>/dev/null || true

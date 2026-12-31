@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GemmaTurbo Thor Bottom AI Deck
+Exec=/usr/bin/gemmaturbo-bottom-deck --desktop
+Icon=gemmaturbo-studio
+Terminal=false
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;

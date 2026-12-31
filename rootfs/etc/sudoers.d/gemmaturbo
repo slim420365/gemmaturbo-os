@@ -1,0 +1,1 @@
+armada ALL=(root) NOPASSWD: /usr/bin/armada-power

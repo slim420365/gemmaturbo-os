@@ -1,18 +1,8 @@
 #!/usr/bin/env python3
-"""
-GemmaTurbo Studio — Native Qt6 / PySide6 QtWebEngine Standalone App for AYN Thor.
-- Zero Firefox / zero browser tabs / zero Flatpak sandbox quirks.
-- Single persistent QWebEngineProfile (~/.local/share/gemma-studio/webengine-profile)
-  shared identically between Plasma Desktop Mode and Steam Game Mode (one Setup Wizard).
-- Auto-starts user systemd ollama.service + gemma-studio.service on :8420.
-- Automatically launches the Thor Bottom AI Deck on DSI-1 via armada-run-bottom
-  in Game Mode, or on the DSI-1 screen in Plasma Desktop Mode.
-"""
 import os
 import signal
 import subprocess
 import sys
-import time
 import urllib.request
 from pathlib import Path
 
@@ -20,76 +10,53 @@ os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--enable-gamepad --ignore-g
 if os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") or os.environ.get("SteamDeck"):
     os.environ.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
 
-from PySide6.QtCore import QObject, QTimer, QUrl, Qt, Slot
-from PySide6.QtGui import QIcon, QGuiApplication
+from PySide6.QtCore import QObject, QTimer, QUrl, Slot
+from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow
 
 STUDIO_URL = "http://127.0.0.1:8420/"
-DATA_DIR = Path.home() / ".local/share/gemma-studio"
-PROFILE_DIR = DATA_DIR / "webengine-profile"
+PROFILE_DIR = Path.home() / ".local/share/gemma-studio/webengine-profile"
 ICON_PATH = "/usr/share/icons/hicolor/256x256/apps/gemmaturbo-studio.png"
 
+SPLASH_HTML = """<!doctype html><html><body style="margin:0;background:#0B0F17;color:#E6EDF7;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;">
+<h2 style="color:#38BDF8;margin-bottom:8px;">Gemma Studio</h2>
+<p style="color:#94A3B8;margin:0;">Starting local Ollama &amp; Gemma Studio engine on AYN Thor...</p>
+</body></html>"""
 
 def in_gamemode() -> bool:
-    return bool(
-        os.environ.get("GAMESCOPE_WAYLAND_DISPLAY")
-        or os.environ.get("SteamAppId")
-        or os.environ.get("STEAM_GAMEPADUI")
-        or Path(f"{os.environ.get('XDG_RUNTIME_DIR', '/run/user/1000')}/armada-bottom-env").exists()
-    )
+    return bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") or os.environ.get("SteamAppId") or os.environ.get("STEAM_GAMEPADUI"))
 
-
-def ensure_backend_running(timeout_s: float = 20.0) -> bool:
-    subprocess.run(["/usr/bin/gemmaturbo-ctl", "workstation"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
+def backend_ready() -> bool:
+    for u in (STUDIO_URL + "api/health", STUDIO_URL):
         try:
-            with urllib.request.urlopen(STUDIO_URL + "api/health", timeout=1.0) as resp:
-                if resp.status == 200:
+            with urllib.request.urlopen(u, timeout=0.8) as r:
+                if r.status == 200:
                     return True
         except Exception:
-            try:
-                with urllib.request.urlopen(STUDIO_URL, timeout=1.0) as resp:
-                    if resp.status == 200:
-                        return True
-            except Exception:
-                pass
-        time.sleep(0.35)
+            pass
     return False
 
-
 class ThorHardwareBridge(QObject):
-    """Exposed to Gemma Studio JS as window.thorBridge via QtWebChannel."""
-
     @Slot(result=str)
     def getTelemetry(self) -> str:
-        r = subprocess.run(["/usr/bin/gemmaturbo-hw", "telemetry"], capture_output=True, text=True, check=False)
-        return r.stdout or "{}"
-
+        return subprocess.run(["/usr/bin/gemmaturbo-hw", "telemetry"], capture_output=True, text=True, check=False).stdout or "{}"
     @Slot(str)
     def setRgbState(self, state: str) -> None:
         subprocess.Popen(["/usr/bin/gemmaturbo-hw", "rgb", state], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
     @Slot(str)
     def setMode(self, mode: str) -> None:
         subprocess.Popen(["/usr/bin/gemmaturbo-ctl", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-
 class StudioPage(QWebEnginePage):
     def __init__(self, profile, parent=None):
         super().__init__(profile, parent)
-        self.featurePermissionRequested.connect(self._on_permission)
-
-    def _on_permission(self, origin, feature):
-        # Allow Thor internal microphone & audio automatically for localhost Gemma Studio
-        if origin.host() in ("127.0.0.1", "localhost"):
-            self.setFeaturePermission(origin, feature, QWebEnginePage.PermissionPolicy.PermissionGrantedByUser)
-        else:
-            self.setFeaturePermission(origin, feature, QWebEnginePage.PermissionPolicy.PermissionDeniedByUser)
-
+        self.featurePermissionRequested.connect(self._on_perm)
+    def _on_perm(self, origin, feature):
+        pol = QWebEnginePage.PermissionPolicy.PermissionGrantedByUser if origin.host() in ("127.0.0.1", "localhost") else QWebEnginePage.PermissionPolicy.PermissionDeniedByUser
+        self.setFeaturePermission(origin, feature, pol)
 
 class GemmaStudioWindow(QMainWindow):
     def __init__(self, profile: QWebEngineProfile):
@@ -97,86 +64,60 @@ class GemmaStudioWindow(QMainWindow):
         self.setWindowTitle("Gemma Studio")
         if Path(ICON_PATH).exists():
             self.setWindowIcon(QIcon(ICON_PATH))
-
         self.view = QWebEngineView(self)
         self.page = StudioPage(profile, self.view)
         self.view.setPage(self.page)
-
         s = self.page.settings()
         s.setAttribute(QWebEngineSettings.WebAttribute.LocalStorageEnabled, True)
         s.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
         s.setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
-        s.setAttribute(QWebEngineSettings.WebAttribute.FocusOnNavigationEnabled, True)
-
         self.channel = QWebChannel(self.page)
         self.bridge = ThorHardwareBridge(self)
         self.channel.registerObject("thorBridge", self.bridge)
         self.page.setWebChannel(self.channel)
-
         self.setCentralWidget(self.view)
-        self.view.load(QUrl(STUDIO_URL))
 
-        # Place on top screen (DSI-2) when in Plasma Desktop Mode
+        self._loaded = False
+        if backend_ready():
+            self._loaded = True
+            self.view.load(QUrl(STUDIO_URL))
+        else:
+            self.view.setHtml(SPLASH_HTML)
+            self._poll = QTimer(self)
+            self._poll.timeout.connect(self._check_ready)
+            self._poll.start(600)
+
         if in_gamemode():
             self.showFullScreen()
         else:
             screens = QGuiApplication.screens()
             top = next((sc for sc in screens if "DSI-2" in sc.name()), screens[0] if screens else None)
             if top:
-                geo = top.availableGeometry()
-                self.setGeometry(geo)
+                self.setGeometry(top.availableGeometry())
             self.showMaximized()
 
-
-def launch_bottom_deck():
-    env_file = Path(f"{os.environ.get('XDG_RUNTIME_DIR', '/run/user/1000')}/armada-bottom-env")
-    if env_file.exists():
-        # Game Mode: pause Armada's bottom Plasma Mobile shell and run Thor Bottom AI Deck directly on DSI-1
-        subprocess.run(["/usr/bin/systemctl", "--user", "stop", "armada-bottom-screen.service"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return subprocess.Popen(["/usr/bin/armada-run-bottom", "--", "/usr/bin/gemmaturbo-bottom-deck"])
-    # Desktop Mode: open bottom deck natively on DSI-1 screen if present
-    return subprocess.Popen(["/usr/bin/gemmaturbo-bottom-deck", "--desktop"])
-
+    def _check_ready(self):
+        if not self._loaded and backend_ready():
+            self._loaded = True
+            self._poll.stop()
+            self.view.load(QUrl(STUDIO_URL))
 
 def main():
-    ensure_backend_running()
+    subprocess.Popen(["/usr/bin/gemmaturbo-ctl", "workstation"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     PROFILE_DIR.mkdir(parents=True, exist_ok=True)
-
     app = QApplication(sys.argv)
     app.setApplicationName("Gemma Studio")
     app.setDesktopFileName("gemmaturbo-studio")
     if Path(ICON_PATH).exists():
         app.setWindowIcon(QIcon(ICON_PATH))
-
     profile = QWebEngineProfile("gemmaturbo-studio", app)
     profile.setPersistentStoragePath(str(PROFILE_DIR))
     profile.setCachePath(str(PROFILE_DIR / "cache"))
     profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
-
     win = GemmaStudioWindow(profile)
-    bottom_proc = None
-    if "--no-bottom" not in sys.argv:
-        bottom_proc = launch_bottom_deck()
-
-    def _cleanup(*_args):
-        if bottom_proc and bottom_proc.poll() is None:
-            bottom_proc.terminate()
-            try:
-                bottom_proc.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                bottom_proc.kill()
-        # Restore Armada's bottom Plasma shell if user had it enabled in Game Mode
-        if in_gamemode():
-            subprocess.run(["/usr/libexec/armada/armada-plasma-session", "--start-bottom"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        subprocess.run(["/usr/bin/gemmaturbo-hw", "rgb", "restore"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    app.aboutToQuit.connect(_cleanup)
     signal.signal(signal.SIGTERM, lambda *_: app.quit())
     signal.signal(signal.SIGINT, lambda *_: app.quit())
-
-    rc = app.exec()
-    return rc
-
+    return app.exec()
 
 if __name__ == "__main__":
     raise SystemExit(main())
