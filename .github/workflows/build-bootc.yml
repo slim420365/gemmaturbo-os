@@ -88,7 +88,7 @@ jobs:
           import re, pathlib, urllib.request, urllib.error
           cf = pathlib.Path("Containerfile").read_text(encoding="utf-8")
           for u in sorted(set(re.findall(r'https://[^"\s\'\\)]+', cf))):
-              if "$" in u or "ghcr.io" in u: continue
+              if "$" in u or "*" in u or "ghcr.io" in u: continue
               try:
                   req = urllib.request.Request(u, method="HEAD", headers={"User-Agent": "GemmaTurbo-Preflight/6.1.0"})
                   with urllib.request.urlopen(req, timeout=15) as resp:
@@ -152,7 +152,7 @@ jobs:
         run: |
           IMAGE_LOWER="$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')"
           echo "IMAGE_LOWER=${IMAGE_LOWER}" >> "$GITHUB_ENV"
-          podman build             --platform linux/arm64             --build-arg "THOR_KERNEL_REPO=${THOR_KERNEL_REPO}"             --build-arg "THOR_KERNEL_PKG=${THOR_KERNEL_PKG}"             --build-arg "THOR_DTB_URL=${THOR_DTB_URL}"             --tag "${IMAGE_LOWER}:latest"             --tag "${IMAGE_LOWER}:v${OS_VER}"             -f Containerfile .
+          podman build             --platform linux/arm64 --build-arg "BASE_IMAGE=${BASE_IMAGE}"             --build-arg "THOR_KERNEL_REPO=${THOR_KERNEL_REPO}"             --build-arg "THOR_KERNEL_PKG=${THOR_KERNEL_PKG}"             --build-arg "THOR_DTB_URL=${THOR_DTB_URL}"             --tag "${IMAGE_LOWER}:latest"             --tag "${IMAGE_LOWER}:v${OS_VER}"             -f Containerfile .
 
       - name: Push to GHCR
         env:
