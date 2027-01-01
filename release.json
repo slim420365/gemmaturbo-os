@@ -1,0 +1,14 @@
+{
+  "version": "12.18.0",
+  "tag": "v12.18.0",
+  "studio_version": "12.18.0",
+  "bench_version": "5.13.0",
+  "os_version": "6.3.0",
+  "notes": "Gemma Suite v12.18.0 (Studio v12.18.0 + Bench v5.13.0) + GemmaTurbo OS v6.3.0: Upgrades base image to official Fedora 44 ARM64 bootc (Linux 7.3.x with native mainline AYN Thor dual-OLED drivers ch13726a & icna35xx, Adreno 740, Wi-Fi 7, Awinic audio, touchscreens & RGB), fixes AYN-Thor-tplg.bin topology symlink, adds Thor bootc kargs, dedicated taskbar-free Bottom Screen shell (zero Wayland 'W' icon via KWin rules), smart Steam-Deck-style power/lid s2idle suspend with auto-headless AI Accelerator lid guard, and GemmaTurbo Pro Controller Studio (direct rsinput kernel calibration + 72-sector polar circularity normalization + custom stick/trigger curves + Desktop Mode controller navigation + programmable Short/Double/Long AYN button in Desktop & Game Mode).",
+  "artifacts": {
+    "gemma-studio-v12.18.0.zip": "cee97a3b50667763af9edbbac16b4d6cacb159afb7e2ec937128f92f45d237c0",
+    "gemma-bench-v5.13.0.zip": "97b6b12c83f54cb55866213370c478883947050e830f3af694ef77491befb8ba",
+    "gemmaturbo-os-v6.3.0-arm64.zip": "d112a81d2d7b213ed7ef2f1b2fa63666fe9c6b18d0ff7f7e103fa155f917bce1",
+    "gemma-node-overlay-v12.18.0.tar.gz": "3608620a7dbeb61a797bb4e23aad445bffb31f71abf4ed9dc8d1a6ecce1c392f"
+  }
+}

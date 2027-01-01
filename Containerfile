@@ -1,6 +1,6 @@
-# GemmaTurbo OS v6.2.0 — 100% Independent Open-Source AYN Thor ARM64 bootc Image
+# GemmaTurbo OS v6.3.0 — 100% Independent Open-Source AYN Thor ARM64 bootc Image
 # Built directly on official upstream Fedora ARM64 bootc + mainline SM8550/Adreno 740/WCN7850 open-source stack.
-ARG BASE_IMAGE=quay.io/fedora/fedora-bootc:42
+ARG BASE_IMAGE=quay.io/fedora/fedora-bootc:44
 ARG THOR_KERNEL_REPO=""
 ARG THOR_KERNEL_PKG="kernel-sm8550-thor"
 ARG THOR_DTB_URL=""
@@ -11,8 +11,8 @@ ARG THOR_KERNEL_PKG="kernel-sm8550-thor"
 ARG THOR_DTB_URL=""
 
 LABEL org.opencontainers.image.title="GemmaTurbo OS (AYN Thor Independent ARM64 Linux)" \
-      org.opencontainers.image.version="6.2.0" \
-      org.opencontainers.image.description="100% independent open-source AYN Thor ARM64 bootc OS built on upstream Fedora ARM64 with automatic THOR_KERNEL_REPO/DTB hook, Snapdragon 8 Gen 2 / Adreno 740 Turnip tuning, Wi-Fi 7 & BT 5.3 + LDAC/aptX-HD audio, Zero-Trust firewall & 100% Offline Air-Gap Privacy Mode, native ARM64 Chromium + Google Services, frameless Bottom AI Deck, Gemma Studio v12.17.0, and Ollama ARM64/Vulkan." \
+      org.opencontainers.image.version="6.3.0" \
+      org.opencontainers.image.description="100% independent open-source AYN Thor ARM64 bootc OS built on upstream Fedora ARM64 with automatic THOR_KERNEL_REPO/DTB hook, Snapdragon 8 Gen 2 / Adreno 740 Turnip tuning, Wi-Fi 7 & BT 5.3 + LDAC/aptX-HD audio, Zero-Trust firewall & 100% Offline Air-Gap Privacy Mode, native ARM64 Chromium + Google Services, frameless Bottom AI Deck, Gemma Studio v12.18.0, and Ollama ARM64/Vulkan." \
       org.opencontainers.image.source="https://github.com/slim420365/gemmaturbo-os"
 
 # 1. Install 100% Open-Source Upstream Fedora ARM64 Stack + Optional Automated AYN Thor SM8550 Kernel/DTB Hook
@@ -75,7 +75,7 @@ COPY rootfs/ /
 
 # 4. Set OS Branding, Python Venv, Permissions, Bluetooth Hardening & Systemd Presets
 RUN set -euo pipefail; \
-    printf 'NAME="GemmaTurbo OS"\nVERSION="6.2.0 (AYN Thor Independent ARM64)"\nID=gemmaturbo\nID_LIKE=fedora\nVERSION_ID="6.2.0"\nPRETTY_NAME="GemmaTurbo OS 6.2.0 (AYN Thor)"\nHOME_URL="https://github.com/slim420365/gemmaturbo-os"\n' > /etc/os-release; \
+    printf 'NAME="GemmaTurbo OS"\nVERSION="6.3.0 (AYN Thor Independent ARM64)"\nID=gemmaturbo\nID_LIKE=fedora\nVERSION_ID="6.3.0"\nPRETTY_NAME="GemmaTurbo OS 6.3.0 (AYN Thor)"\nHOME_URL="https://github.com/slim420365/gemmaturbo-os"\n' > /etc/os-release; \
     python3 -m venv /usr/lib/gemma-studio-venv && \
     /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir --upgrade pip && \
     /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir -r /usr/share/gemma-studio/app/requirements.txt; \
@@ -87,6 +87,9 @@ RUN set -euo pipefail; \
             fi; \
         done; \
     fi; \
+    if [ -f /usr/lib/firmware/qcom/sm8550/AYN-Odin2-tplg.bin ] && [ ! -e /usr/lib/firmware/qcom/sm8550/AYN-Thor-tplg.bin ]; then \
+        ln -sf AYN-Odin2-tplg.bin /usr/lib/firmware/qcom/sm8550/AYN-Thor-tplg.bin; \
+    fi; \
     chmod 0755 /usr/bin/gemmaturbo-* /usr/libexec/gemmaturbo/*; \
     chmod 0440 /etc/sudoers.d/gemmaturbo; \
     if [ -f /etc/bluetooth/main.conf ]; then \
@@ -95,6 +98,6 @@ RUN set -euo pipefail; \
     systemctl enable sddm.service NetworkManager.service bluetooth.service power-profiles-daemon.service \
                      firewalld.service tailscaled.service \
                      gemmaturbo-firewall.service gemmaturbo-user-sync.service \
-                     gemmaturbo-lid-guard.service gemmaturbo-rgb-daemon.service || true; \
+                     gemmaturbo-lid-guard.service gemmaturbo-rgb-daemon.service gemmaturbo-inputd.service || true; \
     systemctl --global enable ollama.service gemma-studio.service gemmaturbo-bottom-deck-gamemode.service || true; \
     python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py /usr/share/decky-plugins || true

@@ -1,0 +1,12 @@
+[Unit]
+Description=GemmaTurbo OS Pro Controller Calibration, Desktop Nav & AYN Button Daemon
+After=systemd-udev-settle.service local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/gemmaturbo/gemmaturbo-inputd
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

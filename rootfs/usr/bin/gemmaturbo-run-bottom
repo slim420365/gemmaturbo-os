@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GemmaTurbo OS v6.2.0 — 100% Open-Source Wayland / Gamescope Secondary OLED (DSI-1) Launcher
+# GemmaTurbo OS v6.3.0 — 100% Open-Source Wayland / Gamescope Secondary OLED (DSI-1) Launcher
 # Launches the requested GUI command frameless on the AYN Thor bottom OLED panel.
 set -euo pipefail
 

@@ -1,0 +1,501 @@
+#!/usr/bin/env python3
+"""
+GemmaTurbo OS v6.3.0 — Pro Controller Calibration, Desktop Navigation & Multi-Function AYN Button Daemon.
+- Syncs exact stick centers/bounds/deadzones & trigger ranges directly to /sys/module/rsinput/parameters/
+  (zero-latency kernel calibration active across Steam Game Mode, Proton/FEX, Waydroid & Desktop Mode).
+- Applies 72-sector polar circularity normalization, anti-snapback & custom response curves for Desktop Mode
+  controller navigation (Left Stick cursor, D-Pad desktop icon arrows, A/B clicks, Right Stick scroll, L3 toggle).
+- Intercepts AYN bottom button (gpio-keys-ayn, KEY_F24 = 194) for Short Tap / Double Tap / Long Hold
+  with independent assignable actions in Desktop Mode and Game Mode.
+"""
+import fcntl
+import glob
+import json
+import math
+import os
+import select
+import signal
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+EV_SYN = 0x00
+EV_KEY = 0x01
+EV_REL = 0x02
+EV_ABS = 0x03
+SYN_REPORT = 0
+
+REL_X, REL_Y, REL_HWHEEL, REL_WHEEL = 0, 1, 6, 8
+ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ = 0, 1, 2, 3, 4, 5
+BTN_LEFT, BTN_RIGHT, BTN_MIDDLE = 0x110, 0x111, 0x112
+BTN_SOUTH, BTN_EAST, BTN_NORTH, BTN_WEST = 304, 305, 307, 308
+BTN_TL, BTN_TR, BTN_SELECT, BTN_START, BTN_MODE, BTN_THUMBL, BTN_THUMBR = 310, 311, 314, 315, 316, 317, 318
+BTN_DPAD_UP, BTN_DPAD_DOWN, BTN_DPAD_LEFT, BTN_DPAD_RIGHT = 544, 545, 546, 547
+
+KEY_ESC, KEY_TAB, KEY_ENTER, KEY_LEFTCTRL, KEY_SPACE = 1, 15, 28, 29, 57
+KEY_LEFTALT, KEY_SYSRQ, KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN = 56, 99, 103, 105, 106, 108
+KEY_LEFTMETA, KEY_2, KEY_F24 = 125, 3, 194
+
+UI_SET_EVBIT = 0x40045564
+UI_SET_KEYBIT = 0x40045565
+UI_SET_RELBIT = 0x40045566
+UI_SET_ABSBIT = 0x40045567
+UI_DEV_CREATE = 0x5501
+UI_DEV_DESTROY = 0x5502
+
+EVT_FMT = "<qqHHi"
+EVT_SZ = struct.calcsize(EVT_FMT)
+
+SYS_CFG = Path("/etc/gemmaturbo/controller-profile.json")
+RSINPUT_PARAMS = Path("/sys/module/rsinput/parameters")
+
+
+def find_user_cfg() -> Path | None:
+    for home in sorted(Path("/var/home").glob("*")) + sorted(Path("/home").glob("*")):
+        p = home / ".config/gemmaturbo/controller-profile.json"
+        if p.is_file():
+            return p
+    return None
+
+
+def load_profile() -> dict:
+    base = json.loads(SYS_CFG.read_text(encoding="utf-8")) if SYS_CFG.is_file() else {}
+    ucfg = find_user_cfg()
+    if ucfg:
+        try:
+            ov = json.loads(ucfg.read_text(encoding="utf-8"))
+            for k, v in ov.items():
+                if isinstance(v, dict) and isinstance(base.get(k), dict):
+                    base[k].update(v)
+                else:
+                    base[k] = v
+        except Exception:
+            pass
+    return base
+
+
+def sync_rsinput_kernel_params(profile: dict) -> None:
+    """Push user-calibrated centers, min/max & deadzones directly to kernel rsinput for Game Mode."""
+    if not (RSINPUT_PARAMS / "update_params").exists():
+        return
+    try:
+        ls = profile.get("left_stick", {})
+        rs = profile.get("right_stick", {})
+        tr = profile.get("triggers", {})
+        l_span = max(abs(float(ls.get("raw_max_x", 1063)) - float(ls.get("center_x", -89))), 500.0)
+        r_span = max(abs(float(rs.get("raw_max_x", 1163)) - float(rs.get("center_x", 35))), 500.0)
+        l_dz = int(round(l_span * float(ls.get("inner_deadzone_pct", 5.0)) / 100.0))
+        r_dz = int(round(r_span * float(rs.get("inner_deadzone_pct", 5.0)) / 100.0))
+        l2_dz = int(round(float(tr.get("l2_rest", 71)) + (float(tr.get("l2_max", 1552)) - float(tr.get("l2_rest", 71))) * float(tr.get("l2_deadzone_pct", 3.0)) / 100.0))
+        r2_dz = int(round(float(tr.get("r2_rest", 99)) + (float(tr.get("r2_max", 1552)) - float(tr.get("r2_rest", 99))) * float(tr.get("r2_deadzone_pct", 3.0)) / 100.0))
+        vals = {
+            "axis_leftx_min": int(ls.get("raw_min_x", -1237)),
+            "axis_leftx_center": int(round(ls.get("center_x", -89))),
+            "axis_leftx_max": int(ls.get("raw_max_x", 1063)),
+            "axis_leftx_deadzone": l_dz,
+            "axis_lefty_min": int(ls.get("raw_min_y", -1223)),
+            "axis_lefty_center": int(round(ls.get("center_y", 23))),
+            "axis_lefty_max": int(ls.get("raw_max_y", 1190)),
+            "axis_lefty_deadzone": l_dz,
+            "axis_rightx_min": int(rs.get("raw_min_x", -1133)),
+            "axis_rightx_center": int(round(rs.get("center_x", 35))),
+            "axis_rightx_max": int(rs.get("raw_max_x", 1163)),
+            "axis_rightx_deadzone": r_dz,
+            "axis_righty_min": int(rs.get("raw_min_y", -1167)),
+            "axis_righty_center": int(round(rs.get("center_y", -61))),
+            "axis_righty_max": int(rs.get("raw_max_y", 1208)),
+            "axis_righty_deadzone": r_dz,
+            "trigger_left_max": int(round(tr.get("l2_max", 1552))),
+            "trigger_left_deadzone": l2_dz,
+            "trigger_right_max": int(round(tr.get("r2_max", 1552))),
+            "trigger_right_deadzone": r2_dz,
+        }
+        for k, v in vals.items():
+            p = RSINPUT_PARAMS / k
+            if p.exists():
+                p.write_text(str(v), encoding="utf-8")
+        (RSINPUT_PARAMS / "update_params").write_text("1", encoding="utf-8")
+    except Exception:
+        pass
+
+
+def apply_curve(mag: float, preset: str, exp: float) -> float:
+    mag = max(0.0, min(1.0, mag))
+    if preset == "linear":
+        return mag
+    if preset == "precision":
+        return mag ** 1.55
+    if preset == "aggressive":
+        return mag ** 0.70
+    if preset == "s_curve":
+        return mag * mag * (3.0 - 2.0 * mag)
+    return mag ** max(0.35, min(3.5, float(exp)))
+
+
+def calibrate_stick(raw_x: float, raw_y: float, scfg: dict, prev_r: float = 0.0) -> tuple[float, float, float]:
+    cx = float(scfg.get("center_x", 0.0))
+    cy = float(scfg.get("center_y", 0.0))
+    dx = raw_x - cx
+    dy = raw_y - cy
+    rad = math.hypot(dx, dy)
+    if rad < 1e-3:
+        return 0.0, 0.0, 0.0
+
+    ang = (math.degrees(math.atan2(dy, dx)) + 360.0) % 360.0
+    polar = scfg.get("polar_72") or []
+    if scfg.get("circularity_correction", True) and len(polar) == 72:
+        fidx = ang / 5.0
+        i0 = int(fidx) % 72
+        i1 = (i0 + 1) % 72
+        frac = fidx - int(fidx)
+        r_max = polar[i0] * (1.0 - frac) + polar[i1] * frac
+        r_max = max(r_max, 200.0)
+    else:
+        rx = max(abs(float(scfg.get("raw_max_x", 1200)) - cx), abs(cx - float(scfg.get("raw_min_x", -1200))), 200.0)
+        ry = max(abs(float(scfg.get("raw_max_y", 1200)) - cy), abs(cy - float(scfg.get("raw_min_y", -1200))), 200.0)
+        r_max = (rx + ry) * 0.5
+
+    norm = rad / r_max
+    dz = max(0.0, min(0.45, float(scfg.get("inner_deadzone_pct", 5.0)) / 100.0))
+    outer = max(dz + 0.1, min(1.0, float(scfg.get("outer_threshold_pct", 98.0)) / 100.0))
+
+    snap = float(scfg.get("anti_snapback_pct", 8.0)) / 100.0
+    if prev_r > 0.75 and norm < (dz + snap):
+        return 0.0, 0.0, norm
+
+    if norm <= dz:
+        return 0.0, 0.0, norm
+
+    scaled = min(1.0, (norm - dz) / max(outer - dz, 0.05))
+    curved = apply_curve(scaled, scfg.get("curve_preset", "linear"), scfg.get("curve_exponent", 1.0))
+    ux = (dx / rad) * curved
+    uy = (dy / rad) * curved
+    return max(-1.0, min(1.0, ux)), max(-1.0, min(1.0, uy)), norm
+
+
+def calibrate_trigger(raw: float, rest: float, tmax: float, dz_pct: float, hair_pct: float, exp: float) -> float:
+    span = max(tmax - rest, 100.0)
+    norm = max(0.0, min(1.0, (raw - rest) / span))
+    dz = max(0.0, min(0.4, dz_pct / 100.0))
+    hi = max(dz + 0.05, min(1.0, hair_pct / 100.0))
+    if norm <= dz:
+        return 0.0
+    scaled = min(1.0, (norm - dz) / max(hi - dz, 0.05))
+    return scaled ** max(0.35, min(3.5, exp))
+
+
+class VirtualInput:
+    """Pure-stdlib Linux uinput virtual Desktop Mouse + Keyboard."""
+    def __init__(self):
+        self.fd = None
+        if not os.path.exists("/dev/uinput"):
+            return
+        try:
+            fd = os.open("/dev/uinput", os.O_WRONLY | os.O_NONBLOCK)
+            fcntl.ioctl(fd, UI_SET_EVBIT, EV_KEY)
+            fcntl.ioctl(fd, UI_SET_EVBIT, EV_REL)
+            for rel in (REL_X, REL_Y, REL_WHEEL, REL_HWHEEL):
+                fcntl.ioctl(fd, UI_SET_RELBIT, rel)
+            for key in (
+                BTN_LEFT, BTN_RIGHT, BTN_MIDDLE,
+                KEY_ESC, KEY_TAB, KEY_ENTER, KEY_LEFTCTRL, KEY_SPACE,
+                KEY_LEFTALT, KEY_SYSRQ, KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN,
+                KEY_LEFTMETA, KEY_2,
+            ):
+                fcntl.ioctl(fd, UI_SET_KEYBIT, key)
+            name = b"GemmaTurbo Desktop Controller".ljust(80, b"\x00")
+            uidev = struct.pack("<80s4Hi", name, 0x03, 0x1D6B, 0x6300, 1, 0) + (b"\x00" * (64 * 4 * 4))
+            os.write(fd, uidev)
+            fcntl.ioctl(fd, UI_DEV_CREATE)
+            self.fd = fd
+        except Exception:
+            self.fd = None
+
+    def emit(self, et: int, code: int, val: int, syn: bool = True):
+        if self.fd is None:
+            return
+        try:
+            os.write(self.fd, struct.pack(EVT_FMT, 0, 0, et, code, val))
+            if syn:
+                os.write(self.fd, struct.pack(EVT_FMT, 0, 0, EV_SYN, SYN_REPORT, 0))
+        except Exception:
+            pass
+
+    def tap_key(self, code: int):
+        self.emit(EV_KEY, code, 1)
+        time.sleep(0.02)
+        self.emit(EV_KEY, code, 0)
+
+    def combo(self, mod: int, key: int):
+        self.emit(EV_KEY, mod, 1, syn=False)
+        self.emit(EV_KEY, key, 1, syn=True)
+        time.sleep(0.03)
+        self.emit(EV_KEY, key, 0, syn=False)
+        self.emit(EV_KEY, mod, 0, syn=True)
+
+    def close(self):
+        if self.fd is not None:
+            try:
+                fcntl.ioctl(self.fd, UI_DEV_DESTROY)
+                os.close(self.fd)
+            except Exception:
+                pass
+            self.fd = None
+
+
+def is_gamemode_active() -> bool:
+    try:
+        out = subprocess.check_output(["pgrep", "-x", "gamescope"], stderr=subprocess.DEVNULL)
+        return bool(out.strip())
+    except Exception:
+        return False
+
+
+def run_user_gui(cmd: list[str]):
+    try:
+        for uid_dir in sorted(Path("/run/user").glob("*")):
+            if uid_dir.name.isdigit() and int(uid_dir.name) >= 1000:
+                uid = int(uid_dir.name)
+                env = os.environ.copy()
+                env["XDG_RUNTIME_DIR"] = str(uid_dir)
+                for sock in sorted(uid_dir.glob("wayland-*")):
+                    if not sock.name.endswith(".lock"):
+                        env["WAYLAND_DISPLAY"] = sock.name
+                        break
+                env.setdefault("DISPLAY", ":0")
+                subprocess.Popen(
+                    ["runuser", "-u", f"#{uid}", "--"] + cmd,
+                    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                return
+    except Exception:
+        pass
+
+
+def execute_ayn_action(action: str, virt: VirtualInput, state: dict):
+    if not action or action == "none":
+        return
+    if action == "toggle_desktop_nav":
+        state["desktop_nav_override"] = not state.get("desktop_nav_override", True)
+    elif action == "plasma_launcher":
+        virt.tap_key(KEY_LEFTMETA)
+    elif action == "steam_qam":
+        virt.combo(KEY_LEFTCTRL, KEY_2)
+    elif action == "open_controller_studio":
+        run_user_gui(["/usr/bin/gemmaturbo-controller-studio"])
+    elif action == "focus_bottom_deck":
+        run_user_gui(["/usr/bin/gemmaturbo-run-bottom"])
+    elif action == "toggle_osk":
+        run_user_gui(["dbus-send", "--type=method_call", "--dest=org.kde.KWin", "/VirtualKeyboard", "org.kde.kwin.VirtualKeyboard.setActive", "boolean:true"])
+    elif action == "cycle_power_profile":
+        subprocess.Popen(["/usr/bin/gemmaturbo-power", "cycle"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif action == "cycle_rgb":
+        subprocess.Popen(["/usr/bin/gemmaturbo-ctl", "rgb", "ready"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif action == "toggle_mute":
+        run_user_gui(["/usr/bin/gemmaturbo-hw", "volume-mute-toggle"])
+    elif action == "screenshot":
+        virt.tap_key(KEY_SYSRQ)
+    elif action.startswith("custom_cmd:"):
+        custom = action.split(":", 1)[1].strip()
+        if custom:
+            run_user_gui(["bash", "-lc", custom])
+
+
+def find_evdev_by_name(target: str) -> str | None:
+    for p in sorted(glob.glob("/dev/input/event*")):
+        base = os.path.basename(p)
+        npath = f"/sys/class/input/{base}/device/name"
+        try:
+            if os.path.exists(npath) and target.lower() in open(npath).read().strip().lower():
+                return p
+        except Exception:
+            pass
+    return None
+
+
+def main() -> int:
+    running = True
+    def _stop(_sig, _frm):
+        nonlocal running
+        running = False
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
+    virt = VirtualInput()
+    profile = load_profile()
+    last_profile_sig = json.dumps(profile, sort_keys=True)
+    sync_rsinput_kernel_params(profile)
+    last_cfg_check = 0.0
+    state = {"desktop_nav_override": profile.get("desktop_nav", {}).get("enabled", True)}
+
+    pad_fd = None
+    ayn_fd = None
+    raw_axes = {ABS_X: -89, ABS_Y: 23, ABS_RX: 35, ABS_RY: -61, ABS_Z: 71, ABS_RZ: 99}
+    prev_r_l = prev_r_r = 0.0
+    l2_down = r2_down = False
+
+    ayn_pressed_at = None
+    ayn_hold_fired = False
+    ayn_tap_count = 0
+    ayn_last_release = 0.0
+
+    last_tick = time.monotonic()
+    scroll_accum_y = 0.0
+
+    while running:
+        now = time.monotonic()
+        if now - last_cfg_check >= 1.5:
+            new_prof = load_profile()
+            sig = json.dumps(new_prof, sort_keys=True)
+            if sig != last_profile_sig:
+                profile = new_prof
+                last_profile_sig = sig
+                sync_rsinput_kernel_params(profile)
+            last_cfg_check = now
+            if pad_fd is None:
+                pp = find_evdev_by_name("AYN Odin2 Gamepad")
+                if pp:
+                    try:
+                        pad_fd = os.open(pp, os.O_RDONLY | os.O_NONBLOCK)
+                    except Exception:
+                        pad_fd = None
+            if ayn_fd is None:
+                ap = find_evdev_by_name(profile.get("ayn_button", {}).get("evdev_device_name", "gpio-keys-ayn"))
+                if ap:
+                    try:
+                        ayn_fd = os.open(ap, os.O_RDONLY | os.O_NONBLOCK)
+                    except Exception:
+                        ayn_fd = None
+
+        fds = [f for f in (pad_fd, ayn_fd) if f is not None]
+        if fds:
+            r, _, _ = select.select(fds, [], [], 0.008)
+        else:
+            time.sleep(0.05)
+            r = []
+
+        gm = is_gamemode_active()
+        mode_cfg = profile.get("mode", "auto")
+        desk_active = (not gm and state["desktop_nav_override"]) if mode_cfg == "auto" else (mode_cfg == "desktop")
+        acfg = profile.get("ayn_button", {})
+        ayn_code = int(acfg.get("key_code", KEY_F24))
+        hold_s = float(acfg.get("long_hold_ms", 650)) / 1000.0
+        dbl_s = float(acfg.get("double_tap_ms", 320)) / 1000.0
+
+        for fd in r:
+            try:
+                data = os.read(fd, EVT_SZ * 64)
+            except OSError:
+                if fd == pad_fd:
+                    os.close(pad_fd); pad_fd = None
+                elif fd == ayn_fd:
+                    os.close(ayn_fd); ayn_fd = None
+                continue
+            for off in range(0, len(data) - (len(data) % EVT_SZ), EVT_SZ):
+                _, _, et, code, val = struct.unpack_from(EVT_FMT, data, off)
+                if fd == ayn_fd and et == EV_KEY and code == ayn_code:
+                    if val == 1:
+                        ayn_pressed_at = now
+                        ayn_hold_fired = False
+                    elif val == 0 and ayn_pressed_at is not None:
+                        if not ayn_hold_fired:
+                            ayn_tap_count += 1
+                            ayn_last_release = now
+                        ayn_pressed_at = None
+                elif fd == pad_fd:
+                    if et == EV_ABS and code in raw_axes:
+                        raw_axes[code] = val
+                    elif et == EV_KEY and desk_active:
+                        if code == BTN_THUMBL and val == 1:
+                            state["desktop_nav_override"] = not state["desktop_nav_override"]
+                        elif code == BTN_EAST:
+                            virt.emit(EV_KEY, BTN_LEFT, val)
+                        elif code == BTN_SOUTH:
+                            virt.emit(EV_KEY, BTN_RIGHT, val)
+                        elif code == BTN_START:
+                            virt.emit(EV_KEY, KEY_ENTER, val)
+                        elif code == BTN_SELECT:
+                            virt.emit(EV_KEY, KEY_ESC, val)
+                        elif code == BTN_NORTH:
+                            virt.emit(EV_KEY, KEY_SPACE, val)
+                        elif code == BTN_WEST and val == 1:
+                            virt.tap_key(KEY_LEFTMETA)
+                        elif code == BTN_DPAD_UP:
+                            virt.emit(EV_KEY, KEY_UP, val)
+                        elif code == BTN_DPAD_DOWN:
+                            virt.emit(EV_KEY, KEY_DOWN, val)
+                        elif code == BTN_DPAD_LEFT:
+                            virt.emit(EV_KEY, KEY_LEFT, val)
+                        elif code == BTN_DPAD_RIGHT:
+                            virt.emit(EV_KEY, KEY_RIGHT, val)
+                        elif code == BTN_TR and val == 1:
+                            virt.combo(KEY_LEFTALT, KEY_TAB)
+                        elif code == BTN_TL and val == 1:
+                            virt.tap_key(KEY_TAB)
+
+        if ayn_pressed_at is not None and not ayn_hold_fired and (now - ayn_pressed_at) >= hold_s:
+            ayn_hold_fired = True
+            ayn_tap_count = 0
+            act = acfg.get("gamemode_long" if gm else "desktop_long", "open_controller_studio")
+            execute_ayn_action(act, virt, state)
+        elif ayn_tap_count > 0 and ayn_pressed_at is None:
+            if ayn_tap_count >= 2:
+                ayn_tap_count = 0
+                act = acfg.get("gamemode_double" if gm else "desktop_double", "toggle_desktop_nav")
+                execute_ayn_action(act, virt, state)
+            elif (now - ayn_last_release) >= dbl_s:
+                ayn_tap_count = 0
+                act = acfg.get("gamemode_short" if gm else "desktop_short", "plasma_launcher")
+                execute_ayn_action(act, virt, state)
+
+        dt = now - last_tick
+        if desk_active and dt >= 0.008:
+            last_tick = now
+            lx, ly, prev_r_l = calibrate_stick(raw_axes[ABS_X], raw_axes[ABS_Y], profile.get("left_stick", {}), prev_r_l)
+            rx, ry, prev_r_r = calibrate_stick(raw_axes[ABS_RX], raw_axes[ABS_RY], profile.get("right_stick", {}), prev_r_r)
+            dcfg = profile.get("desktop_nav", {})
+            spd = float(dcfg.get("pointer_speed", 14.0))
+            if abs(lx) > 0.001 or abs(ly) > 0.001:
+                dx = int(round(lx * spd))
+                dy = int(round(ly * spd))
+                if dx or dy:
+                    if dx:
+                        virt.emit(EV_REL, REL_X, dx, syn=False)
+                    if dy:
+                        virt.emit(EV_REL, REL_Y, dy, syn=False)
+                    virt.emit(EV_SYN, SYN_REPORT, 0, syn=False)
+            if abs(ry) > 0.12:
+                scroll_accum_y += (-ry) * float(dcfg.get("scroll_speed", 1.0)) * 0.35
+                step = int(scroll_accum_y)
+                if step != 0:
+                    virt.emit(EV_REL, REL_WHEEL, step)
+                    scroll_accum_y -= step
+
+            tcfg = profile.get("triggers", {})
+            l2 = calibrate_trigger(raw_axes[ABS_Z], float(tcfg.get("l2_rest", 71)), float(tcfg.get("l2_max", 1552)),
+                                   float(tcfg.get("l2_deadzone_pct", 3)), float(tcfg.get("l2_hair_trigger_pct", 95)),
+                                   float(tcfg.get("curve_exponent", 1.0)))
+            r2 = calibrate_trigger(raw_axes[ABS_RZ], float(tcfg.get("r2_rest", 99)), float(tcfg.get("r2_max", 1552)),
+                                   float(tcfg.get("r2_deadzone_pct", 3)), float(tcfg.get("r2_hair_trigger_pct", 95)),
+                                   float(tcfg.get("curve_exponent", 1.0)))
+            if (r2 > 0.45) != r2_down:
+                r2_down = r2 > 0.45
+                virt.emit(EV_KEY, BTN_LEFT, 1 if r2_down else 0)
+            if (l2 > 0.45) != l2_down:
+                l2_down = l2 > 0.45
+                virt.emit(EV_KEY, BTN_RIGHT, 1 if l2_down else 0)
+
+    for fd in (pad_fd, ayn_fd):
+        if fd is not None:
+            try:
+                os.close(fd)
+            except Exception:
+                pass
+    virt.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

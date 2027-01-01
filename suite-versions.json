@@ -1,9 +1,9 @@
 {
-  "suite": "12.17.0",
-  "studio": "12.17.0",
-  "bench": "5.12.0",
-  "os_version": "6.2.0",
-  "gemmaturbo_os": "6.2.0",
-  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.2.0",
-  "notes": "Gemma Suite v12.17.0 (Studio v12.17.0 + Bench v5.12.0) + GemmaTurbo OS v6.2.0: Fixes CI Gate 1 __pycache__ pollution so all 4 Pre-Flight CI Gates pass cleanly, adds open-source Fyra Labs Terra repo support (terra-gamescope & steam-notif-daemon), and supports direct Thor firmware overlay merging (Wi-Fi 7 WCN7850, BT 5.3, Adreno 740, QCS8550 ADSP/CDSP, AYN-Thor audio topology & ALSA UCM2) into the ARM64 bootc image."
+  "suite": "12.18.0",
+  "studio": "12.18.0",
+  "bench": "5.13.0",
+  "os_version": "6.3.0",
+  "gemmaturbo_os": "6.3.0",
+  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.3.0",
+  "notes": "Gemma Suite v12.18.0 (Studio v12.18.0 + Bench v5.13.0) + GemmaTurbo OS v6.3.0: Upgrades base image to official Fedora 44 ARM64 bootc (Linux 7.3.x with native mainline AYN Thor dual-OLED drivers ch13726a & icna35xx, Adreno 740, Wi-Fi 7, Awinic audio, touchscreens & RGB), fixes AYN-Thor-tplg.bin topology symlink, adds Thor bootc kargs, dedicated taskbar-free Bottom Screen shell (zero Wayland 'W' icon via KWin rules), smart Steam-Deck-style power/lid s2idle suspend with auto-headless AI Accelerator lid guard, and GemmaTurbo Pro Controller Studio (direct rsinput kernel calibration + 72-sector polar circularity normalization + custom stick/trigger curves + Desktop Mode controller navigation + programmable Short/Double/Long AYN button in Desktop & Game Mode)."
 }

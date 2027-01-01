@@ -90,12 +90,12 @@ jobs:
           for u in sorted(set(re.findall(r'https://[^"\s\'\\)]+', cf))):
               if "$" in u or "*" in u or "ghcr.io" in u: continue
               try:
-                  req = urllib.request.Request(u, method="HEAD", headers={"User-Agent": "GemmaTurbo-Preflight/6.2.0"})
+                  req = urllib.request.Request(u, method="HEAD", headers={"User-Agent": "GemmaTurbo-Preflight/6.3.0"})
                   with urllib.request.urlopen(req, timeout=15) as resp:
                       print(f"[PASS] HTTP {resp.status} -> {u}")
               except urllib.error.HTTPError as e:
                   if e.code in (403, 405):
-                      req2 = urllib.request.Request(u, method="GET", headers={"User-Agent": "GemmaTurbo-Preflight/6.2.0", "Range": "bytes=0-0"})
+                      req2 = urllib.request.Request(u, method="GET", headers={"User-Agent": "GemmaTurbo-Preflight/6.3.0", "Range": "bytes=0-0"})
                       with urllib.request.urlopen(req2, timeout=15) as resp2:
                           print(f"[PASS] HTTP {resp2.status} (GET) -> {u}")
                   else:

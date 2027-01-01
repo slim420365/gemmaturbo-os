@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Install GemmaTurbo OS v4.4.0
-Comment=One-Click Installer for GemmaTurbo OS v6.2.0 + Gemma Studio v12.17.0 (Independent ARM64 Linux — AYN Thor)
+Comment=One-Click Installer for GemmaTurbo OS v6.3.0 + Gemma Studio v12.18.0 (Independent ARM64 Linux — AYN Thor)
 Exec=bash -c 'cd "$(dirname "%k")" && bash "./Install-GemmaTurbo-OS.sh"'
 Icon=system-software-install
 Terminal=true

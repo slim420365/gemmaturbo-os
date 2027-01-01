@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GemmaTurbo Controller Studio
+Comment=Tune AYN Thor stick deadzones, 72-sector circularity, curves, triggers, Desktop Nav & AYN Button
+Exec=/usr/bin/gemmaturbo-controller-studio
+Icon=input-gaming
+Terminal=false
+Categories=Settings;HardwareSettings;Game;

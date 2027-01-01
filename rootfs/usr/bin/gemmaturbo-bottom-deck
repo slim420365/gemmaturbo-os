@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS v6.2.0 — Omnipresent Thor Bottom AI Deck (DSI-1, 443x386).
+GemmaTurbo OS v6.3.0 — Omnipresent Thor Bottom AI Deck (DSI-1, 443x386).
 Starts automatically at boot in BOTH Steam Game Mode (via gemmaturbo-run-bottom)
 and Plasma Desktop Mode (via /etc/xdg/autostart), whether or not Gemma Studio is open.
 - Zero-clipping 443x386 layout: every widget uses compact margins and minimumWidth(0).
@@ -155,6 +155,12 @@ class BottomDeck(QWidget):
         self._enforce_fullscreen()
         QTimer.singleShot(250, self._enforce_fullscreen)
         QTimer.singleShot(1200, self._enforce_fullscreen)
+
+    def closeEvent(self, event):
+        if os.environ.get("GEMMATURBO_ALLOW_CLOSE") != "1":
+            event.ignore()
+        else:
+            event.accept()
 
     def _build_deck_tab(self):
         page = QWidget()
@@ -665,6 +671,7 @@ class BottomDeck(QWidget):
 
 def main():
     app = QApplication(sys.argv)
+    app.setDesktopFileName("gemmaturbo-bottom-deck")
     win = BottomDeck(desktop_mode="--desktop" in sys.argv)
     return app.exec()
 

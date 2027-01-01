@@ -1,103 +1,126 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS Clamshell Lid Guard for AYN Thor (gpio-keys-lid SW_LID).
-When Accelerator Node mode is active (/run/gemmaturbo/lid-guard-active == "1"),
-holds a systemd-inhibit sleep lock and blanks both DSI panels when the lid closes,
-restoring saved brightness when opened.
+GemmaTurbo OS v6.3.0 — Smart Clamshell Lid Guard for AYN Thor.
+- In Gaming / Workstation / Desktop Mode: holds NO lid inhibitor so closing the lid or tapping Power
+  immediately triggers full Steam-Deck-style s2idle suspend.
+- In AI Accelerator Mode (state file /run/gemmaturbo/mode == 'accelerator'):
+  dynamically holds a systemd-inhibit lock on handle-lid-switch so closing the clamshell keeps
+  Ollama & Gemma Studio serving headlessly over LAN/Tailscale while blanking both OLEDs (bl_power=4),
+  and restores both OLEDs automatically the instant the lid opens.
 """
 import glob
+import os
+import select
+import signal
 import struct
 import subprocess
+import sys
 import time
 from pathlib import Path
 
-LID_ACTIVE = Path("/run/gemmaturbo/lid-guard-active")
-TOP_BL = Path("/sys/class/backlight/ae96000.dsi.0/brightness")
-BOT_BL = Path("/sys/class/backlight/ae94000.dsi.0/brightness")
-EV_SW = 0x05
-SW_LID = 0x00
+MODE_FILE = Path("/run/gemmaturbo/mode")
+EVT_FMT = "<qqHHi"
+EVT_SZ = struct.calcsize(EVT_FMT)
 
 
-def find_lid_event() -> str:
+def current_mode() -> str:
     try:
-        blocks = Path("/proc/bus/input/devices").read_text(errors="ignore").split("\n\n")
-        for blk in blocks:
-            if 'Name="gpio-keys-lid"' in blk:
-                for line in blk.splitlines():
-                    if line.startswith("H: Handlers="):
-                        for tok in line.split():
-                            if tok.startswith("event"):
-                                return f"/dev/input/{tok}"
-    except OSError:
-        pass
-    return ""
-
-
-def read_int(p: Path, default: int) -> int:
-    try:
-        return int(p.read_text().strip())
+        return MODE_FILE.read_text(encoding="utf-8").strip().lower()
     except Exception:
-        return default
+        return "workstation"
 
 
-def write_int(p: Path, val: int):
-    try:
-        p.write_text(f"{val}\n")
-    except OSError:
-        pass
+def set_oled_blank(blank: bool) -> None:
+    val = "4" if blank else "0"
+    for p in glob.glob("/sys/class/backlight/*/bl_power"):
+        try:
+            Path(p).write_text(val + "\n", encoding="utf-8")
+        except Exception:
+            pass
 
 
-def is_guard_enabled() -> bool:
-    try:
-        return LID_ACTIVE.read_text().strip() == "1"
-    except OSError:
-        return False
+def find_lid_dev() -> str | None:
+    for p in sorted(glob.glob("/dev/input/event*")):
+        base = os.path.basename(p)
+        npath = f"/sys/class/input/{base}/device/name"
+        try:
+            if os.path.exists(npath) and "lid" in open(npath).read().strip().lower():
+                return p
+        except Exception:
+            pass
+    return None
 
 
-def main():
-    dev = find_lid_event()
-    if not dev:
-        # No lid device detected; idle cleanly
-        while True:
-            time.sleep(60)
+def main() -> int:
+    running = True
+    def _stop(_s, _f):
+        nonlocal running
+        running = False
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
 
-    saved_top = 2048
-    saved_bot = 180
-    inhibit_proc = None
+    inhibitor = None
+    lid_fd = None
+    lid_closed = False
 
-    with open(dev, "rb") as f:
-        fmt = "llHHI"
-        sz = struct.calcsize(fmt)
-        while True:
-            data = f.read(sz)
-            if len(data) < sz:
-                time.sleep(0.2)
-                continue
-            _sec, _usec, ev_type, code, value = struct.unpack(fmt, data)
-            if ev_type == EV_SW and code == SW_LID:
-                if value == 1 and is_guard_enabled():
-                    # Lid closed in Accelerator Node mode: inhibit sleep + blank screens
-                    saved_top = max(256, read_int(TOP_BL, 2048))
-                    saved_bot = max(64, read_int(BOT_BL, 180))
-                    if inhibit_proc is None or inhibit_proc.poll() is not None:
-                        inhibit_proc = subprocess.Popen([
-                            "/usr/bin/systemd-inhibit",
-                            "--what=handle-lid-switch:sleep",
-                            "--who=GemmaTurbo-Accelerator",
-                            "--why=Headless AI Accelerator Node active",
-                            "--mode=block",
-                            "/usr/bin/sleep", "infinity",
-                        ])
-                    write_int(TOP_BL, 0)
-                    write_int(BOT_BL, 0)
-                elif value == 0:
-                    # Lid opened: restore panels and release inhibit
-                    write_int(TOP_BL, saved_top)
-                    write_int(BOT_BL, saved_bot)
-                    if inhibit_proc and inhibit_proc.poll() is None:
-                        inhibit_proc.terminate()
-                        inhibit_proc = None
+    while running:
+        accel = current_mode() == "accelerator"
+        if accel and inhibitor is None:
+            inhibitor = subprocess.Popen(
+                [
+                    "systemd-inhibit",
+                    "--what=handle-lid-switch",
+                    "--who=gemmaturbo-lid-guard",
+                    "--why=GemmaTurbo AI Accelerator Headless Mode Active",
+                    "--mode=block",
+                    "sleep",
+                    "infinity",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        elif not accel and inhibitor is not None:
+            inhibitor.terminate()
+            try:
+                inhibitor.wait(timeout=2)
+            except Exception:
+                inhibitor.kill()
+            inhibitor = None
+            if lid_closed:
+                set_oled_blank(False)
+                lid_closed = False
+
+        if lid_fd is None:
+            dev = find_lid_dev()
+            if dev:
+                try:
+                    lid_fd = os.open(dev, os.O_RDONLY | os.O_NONBLOCK)
+                except Exception:
+                    lid_fd = None
+
+        if lid_fd is not None:
+            r, _, _ = select.select([lid_fd], [], [], 1.0)
+            if r:
+                try:
+                    data = os.read(lid_fd, EVT_SZ * 16)
+                    for off in range(0, len(data) - (len(data) % EVT_SZ), EVT_SZ):
+                        _, _, et, code, val = struct.unpack_from(EVT_FMT, data, off)
+                        if et == 5 and code == 0:  # EV_SW SW_LID
+                            lid_closed = (val == 1)
+                            if accel:
+                                set_oled_blank(lid_closed)
+                except OSError:
+                    os.close(lid_fd)
+                    lid_fd = None
+        else:
+            time.sleep(1.0)
+
+    if inhibitor is not None:
+        inhibitor.terminate()
+    if lid_fd is not None:
+        os.close(lid_fd)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

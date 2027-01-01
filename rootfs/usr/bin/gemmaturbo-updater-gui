@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS v6.2.0 — Native All-in-One System Updater (Independent Atomic bootc).
+GemmaTurbo OS v6.3.0 — Native All-in-One System Updater (Independent Atomic bootc).
 Handles:
   1. Atomic bootc OS image upgrade (or automatic switch to native GemmaTurbo OS)
   2. Decky Plugins (CSS Loader, Animation Changer, GemmaTurbo Control), CSS Themes & Boot/Suspend Movies
@@ -40,7 +40,7 @@ QPushButton#reboot { background:#059669; color:#ECFDF5; border:1px solid #34D399
 
 def get_os_version() -> str:
     p = Path("/usr/lib/gemmaturbo/version")
-    return p.read_text(encoding="utf-8").strip() if p.exists() else "6.2.0"
+    return p.read_text(encoding="utf-8").strip() if p.exists() else "6.3.0"
 
 
 def _probe_peer_health(ip: str) -> str:

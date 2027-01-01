@@ -1,0 +1,25 @@
+[1]
+Description=GemmaTurbo Dedicated Bottom Screen Shell (DSI-1, No Taskbar W Icon)
+closeable=false
+closeablerule=2
+fullscreen=true
+fullscreenrule=2
+minimize=false
+minimizerule=2
+noborder=true
+noborderrule=2
+skippager=true
+skippagerrule=2
+skipswitcher=true
+skipswitcherrule=2
+skiptaskbar=true
+skiptaskbarrule=2
+title=GemmaTurbo Bottom AI Deck
+titlematch=1
+types=1
+wmclass=gemmaturbo-bottom-deck
+wmclassmatch=2
+
+[General]
+count=1
+rules=1

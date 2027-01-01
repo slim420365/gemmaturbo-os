@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GemmaTurbo OS v6.2.0 — 100% Open-Source AYN Thor (QCS8550 / Adreno 740) Power Profile Utility.
+"""GemmaTurbo OS v6.3.0 — 100% Open-Source AYN Thor (QCS8550 / Adreno 740) Power Profile Utility.
 
 Verified against live AYN Thor sysfs:
   - CPU policies: policy0 (0-2), policy3 (3-6), policy7 (7) via qcom-cpufreq-hw

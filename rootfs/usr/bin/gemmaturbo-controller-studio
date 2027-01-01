@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""
+GemmaTurbo OS v6.3.0 — Pro Controller Studio.
+User-tunable deadzones, 72-sector polar circularity normalization, custom response/acceleration curves,
+trigger hair-trigger thresholds, Desktop Mode controller navigation, and multi-function AYN button bindings.
+"""
+import json
+import sys
+from pathlib import Path
+
+try:
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import (
+        QApplication, QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout,
+        QLabel, QPushButton, QScrollArea, QSlider, QTabWidget, QVBoxLayout, QWidget,
+    )
+except ImportError:
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import (
+        QApplication, QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout,
+        QLabel, QPushButton, QScrollArea, QSlider, QTabWidget, QVBoxLayout, QWidget,
+    )
+
+SYS_CFG = Path("/etc/gemmaturbo/controller-profile.json")
+USER_CFG = Path.home() / ".config/gemmaturbo/controller-profile.json"
+
+ACTIONS = [
+    ("Plasma Launcher / Overview", "plasma_launcher"),
+    ("Steam Quick Access Menu (QAM)", "steam_qam"),
+    ("Toggle Desktop Controller Nav", "toggle_desktop_nav"),
+    ("Open Controller Studio", "open_controller_studio"),
+    ("Focus Bottom AI Deck", "focus_bottom_deck"),
+    ("Toggle On-Screen Keyboard", "toggle_osk"),
+    ("Cycle Power Profile", "cycle_power_profile"),
+    ("Cycle Joystick RGB", "cycle_rgb"),
+    ("Mute / Unmute Audio", "toggle_mute"),
+    ("Take Screenshot", "screenshot"),
+    ("Disabled (None)", "none"),
+]
+
+CURVES = [
+    ("Linear (1:1)", "linear"),
+    ("Precision Aim (Soft Center)", "precision"),
+    ("Aggressive (Fast Turn)", "aggressive"),
+    ("S-Curve (Smoothstep)", "s_curve"),
+    ("Custom Exponent", "custom"),
+]
+
+STYLE = """
+QWidget { background: #0B0F17; color: #E6EDF7; font-family: 'Noto Sans', sans-serif; }
+QGroupBox { border: 1px solid #23324D; border-radius: 8px; margin-top: 10px; padding: 10px; font-weight: 700; color: #38BDF8; }
+QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
+QTabWidget::pane { border: 1px solid #23324D; border-radius: 8px; }
+QTabBar::tab { background: #131B2A; color: #94A3B8; padding: 8px 14px; border-radius: 6px; margin-right: 4px; font-weight: 700; }
+QTabBar::tab:selected { background: #0EA5E9; color: #06101B; }
+QPushButton { background: #1B263B; color: #F1F5F9; border: 1px solid #334155; border-radius: 7px; padding: 8px 12px; font-weight: 700; }
+QPushButton#saveBtn { background: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; }
+QComboBox { background: #131B2A; color: #F8FAFC; border: 1px solid #334155; border-radius: 6px; padding: 5px 8px; }
+QSlider::groove:horizontal { height: 8px; background: #1E293B; border-radius: 4px; }
+QSlider::sub-page:horizontal { background: #0EA5E9; border-radius: 4px; }
+QSlider::handle:horizontal { background: #F8FAFC; border: 2px solid #38BDF8; width: 18px; height: 18px; margin: -5px 0; border-radius: 9px; }
+"""
+
+
+def load_cfg() -> dict:
+    base = json.loads(SYS_CFG.read_text(encoding="utf-8")) if SYS_CFG.is_file() else {}
+    if USER_CFG.is_file():
+        try:
+            ov = json.loads(USER_CFG.read_text(encoding="utf-8"))
+            for k, v in ov.items():
+                if isinstance(v, dict) and isinstance(base.get(k), dict):
+                    base[k].update(v)
+                else:
+                    base[k] = v
+        except Exception:
+            pass
+    return base
+
+
+class ControllerStudio(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("GemmaTurbo Pro Controller Studio — AYN Thor")
+        self.resize(760, 560)
+        self.setStyleSheet(STYLE)
+        self.cfg = load_cfg()
+
+        root = QVBoxLayout(self)
+        hdr = QLabel("GEMMATURBO PRO CONTROLLER STUDIO (160Hz · Direct rsinput + 72-Sector Thor Calibration)")
+        hdr.setStyleSheet("font-size: 13.5px; font-weight: 800; color: #38BDF8;")
+        root.addWidget(hdr)
+
+        self.tabs = QTabWidget()
+        root.addWidget(self.tabs, 1)
+
+        self.tabs.addTab(self._build_sticks_tab(), "Sticks & Curves")
+        self.tabs.addTab(self._build_triggers_tab(), "Triggers & Layout")
+        self.tabs.addTab(self._build_desktop_tab(), "Desktop Mode Nav")
+        self.tabs.addTab(self._build_ayn_tab(), "AYN Button")
+
+        foot = QHBoxLayout()
+        self.lbl_status = QLabel("Live hot-reload active (<1.5s, syncs directly to rsinput kernel)")
+        self.lbl_status.setStyleSheet("color: #94A3B8; font-size: 11px;")
+        btn_reset = QPushButton("Reset to Thor Factory Calibration")
+        btn_reset.clicked.connect(self._reset_factory)
+        btn_save = QPushButton("Save & Apply Live")
+        btn_save.setObjectName("saveBtn")
+        btn_save.clicked.connect(self._save)
+        foot.addWidget(self.lbl_status, 1)
+        foot.addWidget(btn_reset)
+        foot.addWidget(btn_save)
+        root.addLayout(foot)
+
+    def _slider_row(self, mn: int, mx: int, val: int, suffix: str = "%", div: float = 1.0):
+        w = QWidget()
+        h = QHBoxLayout(w)
+        h.setContentsMargins(0, 0, 0, 0)
+        s = QSlider(Qt.Orientation.Horizontal)
+        s.setRange(mn, mx)
+        s.setValue(val)
+        lbl = QLabel(f"{val/div:.2f}{suffix}" if div != 1.0 else f"{val}{suffix}")
+        lbl.setFixedWidth(56)
+        s.valueChanged.connect(lambda v: lbl.setText(f"{v/div:.2f}{suffix}" if div != 1.0 else f"{v}{suffix}"))
+        h.addWidget(s, 1)
+        h.addWidget(lbl)
+        return w, s
+
+    def _build_stick_box(self, title: str, key: str):
+        sc = self.cfg.setdefault(key, {})
+        box = QGroupBox(title)
+        fl = QFormLayout(box)
+
+        w_dz, s_dz = self._slider_row(0, 35, int(round(sc.get("inner_deadzone_pct", 5))))
+        w_out, s_out = self._slider_row(70, 100, int(round(sc.get("outer_threshold_pct", 98))))
+        w_sn, s_sn = self._slider_row(0, 25, int(round(sc.get("anti_snapback_pct", 8))))
+        w_exp, s_exp = self._slider_row(40, 300, int(round(sc.get("curve_exponent", 1.0) * 100)), suffix="x", div=100.0)
+
+        cb_curve = QComboBox()
+        for label, val in CURVES:
+            cb_curve.addItem(label, val)
+        idx = cb_curve.findData(sc.get("curve_preset", "linear"))
+        if idx >= 0:
+            cb_curve.setCurrentIndex(idx)
+
+        chk_circ = QCheckBox("72-Sector Polar Circularity Normalization (~0% error)")
+        chk_circ.setChecked(bool(sc.get("circularity_correction", True)))
+
+        fl.addRow("Inner Radial Deadzone:", w_dz)
+        fl.addRow("Outer Full-Tilt Threshold:", w_out)
+        fl.addRow("Anti-Snapback Filter:", w_sn)
+        fl.addRow("Response Curve:", cb_curve)
+        fl.addRow("Custom Curve Exponent:", w_exp)
+        fl.addRow("", chk_circ)
+
+        setattr(self, f"_{key}_ctrls", (s_dz, s_out, s_sn, cb_curve, s_exp, chk_circ))
+        return box
+
+    def _build_sticks_tab(self):
+        scr = QScrollArea()
+        scr.setWidgetResizable(True)
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(self._build_stick_box("Left Stick (Center Calibrated: -89, +23)", "left_stick"))
+        v.addWidget(self._build_stick_box("Right Stick (Center Calibrated: +35, -61)", "right_stick"))
+        v.addStretch()
+        scr.setWidget(w)
+        return scr
+
+    def _build_triggers_tab(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        tc = self.cfg.setdefault("triggers", {})
+        box = QGroupBox("Analog Triggers (L2 rest 71..1552 · R2 rest 99..1552)")
+        fl = QFormLayout(box)
+        w_l2d, self.s_l2_dz = self._slider_row(0, 30, int(round(tc.get("l2_deadzone_pct", 3))))
+        w_l2h, self.s_l2_ht = self._slider_row(15, 100, int(round(tc.get("l2_hair_trigger_pct", 95))))
+        w_r2d, self.s_r2_dz = self._slider_row(0, 30, int(round(tc.get("r2_deadzone_pct", 3))))
+        w_r2h, self.s_r2_ht = self._slider_row(15, 100, int(round(tc.get("r2_hair_trigger_pct", 95))))
+        w_te, self.s_trig_exp = self._slider_row(40, 250, int(round(tc.get("curve_exponent", 1.0) * 100)), suffix="x", div=100.0)
+        fl.addRow("L2 Deadzone:", w_l2d)
+        fl.addRow("L2 Hair-Trigger Max:", w_l2h)
+        fl.addRow("R2 Deadzone:", w_r2d)
+        fl.addRow("R2 Hair-Trigger Max:", w_r2h)
+        fl.addRow("Trigger Curve Exponent:", w_te)
+        v.addWidget(box)
+
+        box2 = QGroupBox("Face Buttons & Haptics")
+        fl2 = QFormLayout(box2)
+        self.cb_layout = QComboBox()
+        self.cb_layout.addItem("Xbox Layout (Games / Steam Standard)", "xbox")
+        self.cb_layout.addItem("Nintendo Layout (Physical Thor Labels)", "nintendo")
+        idx = self.cb_layout.findData(self.cfg.get("face_layout", "xbox"))
+        if idx >= 0:
+            self.cb_layout.setCurrentIndex(idx)
+        w_rum, self.s_rumble = self._slider_row(0, 100, int(self.cfg.get("rumble_strength_pct", 100)))
+        fl2.addRow("Face Button Layout:", self.cb_layout)
+        fl2.addRow("Haptics / Rumble Intensity:", w_rum)
+        v.addWidget(box2)
+        v.addStretch()
+        return w
+
+    def _build_desktop_tab(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        dc = self.cfg.setdefault("desktop_nav", {})
+        box = QGroupBox("Desktop Mode Controller Navigation (KDE Plasma Wayland)")
+        fl = QFormLayout(box)
+        self.chk_desk = QCheckBox("Enable Controller Navigation in Desktop Mode (Auto-disables in Gamescope)")
+        self.chk_desk.setChecked(bool(dc.get("enabled", True)))
+        self.chk_dpad = QCheckBox("D-Pad navigates Desktop Icons & Menus (Arrow Keys)")
+        self.chk_dpad.setChecked(bool(dc.get("dpad_icon_nav", True)))
+        w_spd, self.s_ptr_spd = self._slider_row(4, 32, int(round(dc.get("pointer_speed", 14))), suffix=" px")
+        w_scr, self.s_scr_spd = self._slider_row(50, 300, int(round(dc.get("scroll_speed", 1.0) * 100)), suffix="%")
+        fl.addRow("", self.chk_desk)
+        fl.addRow("", self.chk_dpad)
+        fl.addRow("Left Stick Cursor Speed:", w_spd)
+        fl.addRow("Right Stick Scroll Speed:", w_scr)
+        fl.addRow("Mapping:", QLabel("A = Left Click · B = Right Click · Start = Enter · Select = Esc · L1/R1 = Tab/Alt+Tab · L3 = Toggle"))
+        v.addWidget(box)
+        v.addStretch()
+        return w
+
+    def _build_ayn_tab(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        ac = self.cfg.setdefault("ayn_button", {})
+
+        def make_cb(field: str):
+            cb = QComboBox()
+            for label, val in ACTIONS:
+                cb.addItem(label, val)
+            idx = cb.findData(ac.get(field, "none"))
+            if idx >= 0:
+                cb.setCurrentIndex(idx)
+            return cb
+
+        b1 = QGroupBox("AYN Button (Bottom) — Desktop Mode Actions")
+        f1 = QFormLayout(b1)
+        self.cb_d_short = make_cb("desktop_short")
+        self.cb_d_double = make_cb("desktop_double")
+        self.cb_d_long = make_cb("desktop_long")
+        f1.addRow("Short Tap:", self.cb_d_short)
+        f1.addRow("Double Tap:", self.cb_d_double)
+        f1.addRow("Long Hold:", self.cb_d_long)
+        v.addWidget(b1)
+
+        b2 = QGroupBox("AYN Button (Bottom) — Game Mode (Gamescope) Actions")
+        f2 = QFormLayout(b2)
+        self.cb_g_short = make_cb("gamemode_short")
+        self.cb_g_double = make_cb("gamemode_double")
+        self.cb_g_long = make_cb("gamemode_long")
+        f2.addRow("Short Tap:", self.cb_g_short)
+        f2.addRow("Double Tap:", self.cb_g_double)
+        f2.addRow("Long Hold:", self.cb_g_long)
+        v.addWidget(b2)
+
+        b3 = QGroupBox("Gesture Timing")
+        f3 = QFormLayout(b3)
+        w_dbl, self.s_dbl_ms = self._slider_row(180, 500, int(ac.get("double_tap_ms", 320)), suffix=" ms")
+        w_hld, self.s_hld_ms = self._slider_row(350, 1200, int(ac.get("long_hold_ms", 650)), suffix=" ms")
+        f3.addRow("Double-Tap Window:", w_dbl)
+        f3.addRow("Long-Hold Threshold:", w_hld)
+        v.addWidget(b3)
+        v.addStretch()
+        return w
+
+    def _save(self):
+        for key in ("left_stick", "right_stick"):
+            s_dz, s_out, s_sn, cb_c, s_exp, chk_circ = getattr(self, f"_{key}_ctrls")
+            self.cfg[key]["inner_deadzone_pct"] = float(s_dz.value())
+            self.cfg[key]["outer_threshold_pct"] = float(s_out.value())
+            self.cfg[key]["anti_snapback_pct"] = float(s_sn.value())
+            self.cfg[key]["curve_preset"] = cb_c.currentData()
+            self.cfg[key]["curve_exponent"] = round(s_exp.value() / 100.0, 2)
+            self.cfg[key]["circularity_correction"] = chk_circ.isChecked()
+
+        tc = self.cfg["triggers"]
+        tc["l2_deadzone_pct"] = float(self.s_l2_dz.value())
+        tc["l2_hair_trigger_pct"] = float(self.s_l2_ht.value())
+        tc["r2_deadzone_pct"] = float(self.s_r2_dz.value())
+        tc["r2_hair_trigger_pct"] = float(self.s_r2_ht.value())
+        tc["curve_exponent"] = round(self.s_trig_exp.value() / 100.0, 2)
+        self.cfg["face_layout"] = self.cb_layout.currentData()
+        self.cfg["rumble_strength_pct"] = int(self.s_rumble.value())
+
+        dc = self.cfg["desktop_nav"]
+        dc["enabled"] = self.chk_desk.isChecked()
+        dc["dpad_icon_nav"] = self.chk_dpad.isChecked()
+        dc["pointer_speed"] = float(self.s_ptr_spd.value())
+        dc["scroll_speed"] = round(self.s_scr_spd.value() / 100.0, 2)
+
+        ac = self.cfg["ayn_button"]
+        ac["desktop_short"] = self.cb_d_short.currentData()
+        ac["desktop_double"] = self.cb_d_double.currentData()
+        ac["desktop_long"] = self.cb_d_long.currentData()
+        ac["gamemode_short"] = self.cb_g_short.currentData()
+        ac["gamemode_double"] = self.cb_g_double.currentData()
+        ac["gamemode_long"] = self.cb_g_long.currentData()
+        ac["double_tap_ms"] = int(self.s_dbl_ms.value())
+        ac["long_hold_ms"] = int(self.s_hld_ms.value())
+
+        USER_CFG.parent.mkdir(parents=True, exist_ok=True)
+        USER_CFG.write_text(json.dumps(self.cfg, indent=2) + "\n", encoding="utf-8")
+        self.lbl_status.setText("Saved! Synced live to rsinput kernel & Desktop controller engine.")
+
+    def _reset_factory(self):
+        if USER_CFG.exists():
+            USER_CFG.unlink()
+        self.cfg = load_cfg()
+        self.lbl_status.setText("Reset to Thor factory 72-sector calibration. Reopen to refresh sliders.")
+
+
+def main():
+    app = QApplication(sys.argv)
+    win = ControllerStudio()
+    win.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
