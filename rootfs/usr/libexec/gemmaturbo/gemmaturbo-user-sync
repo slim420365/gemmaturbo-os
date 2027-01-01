@@ -42,6 +42,8 @@ mkdir -p "$DESKTOP_DIR" "${HOME_DIR}/.local/share/applications" "${HOME_DIR}/.co
 rm -f "${DESKTOP_DIR}/gemma-studio-12.desktop" "${DESKTOP_DIR}/Gemma-Studio-12.desktop"       "${HOME_DIR}/.local/share/applications/gemma-studio-12.desktop"
 cp -f /usr/share/applications/gemmaturbo-studio.desktop "${DESKTOP_DIR}/Gemma-Studio.desktop"
 chmod +x "${DESKTOP_DIR}/Gemma-Studio.desktop"
+cp -f /usr/share/applications/gemmaturbo-updater.desktop "${DESKTOP_DIR}/GemmaTurbo-Updater.desktop"
+chmod +x "${DESKTOP_DIR}/GemmaTurbo-Updater.desktop"
 
 # 4. Seed default Ollama Thor config if missing
 if [[ ! -f "${HOME_DIR}/.config/gemmaturbo/ollama.env" ]]; then

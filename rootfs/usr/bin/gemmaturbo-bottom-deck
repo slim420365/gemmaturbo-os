@@ -87,6 +87,10 @@ class BottomDeck(QWidget):
         hdr.addWidget(self.lbl_title)
         hdr.addStretch()
         hdr.addWidget(self.lbl_status)
+        self.btn_upd = QPushButton("Update OS")
+        self.btn_upd.setStyleSheet("padding:4px 8px;font-size:11px;")
+        self.btn_upd.clicked.connect(lambda: subprocess.Popen(["/usr/bin/gemmaturbo-updater-gui"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        hdr.addWidget(self.btn_upd)
         root.addLayout(hdr)
 
         card = QFrame()

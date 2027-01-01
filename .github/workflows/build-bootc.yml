@@ -47,10 +47,10 @@ jobs:
           podman build \
             --platform linux/arm64 \
             --tag "${IMAGE_LOWER}:latest" \
-            --tag "${IMAGE_LOWER}:v5.1.0" \
+            --tag "${IMAGE_LOWER}:v5.2.0" \
             -f Containerfile .
 
       - name: Push to GHCR
         run: |
           podman push "${IMAGE_LOWER}:latest"
-          podman push "${IMAGE_LOWER}:v5.1.0"
+          podman push "${IMAGE_LOWER}:v5.2.0"

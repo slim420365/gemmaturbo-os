@@ -1,2 +1,2 @@
-# GemmaTurbo OS v5.1.0 — Passwordless hardware profile & first-boot setup helper for %wheel
-%wheel ALL=(root) NOPASSWD: /usr/bin/armada-power, /usr/libexec/gemmaturbo/gemmaturbo-apply-setup, /usr/bin/tailscale
+# GemmaTurbo OS v5.2.0 — Passwordless hardware, updater & first-boot helpers for %wheel
+%wheel ALL=(root) NOPASSWD: /usr/bin/armada-power, /usr/libexec/gemmaturbo/gemmaturbo-apply-setup, /usr/bin/tailscale, /usr/bin/bootc, /usr/libexec/gemmaturbo/gemmaturbo-user-sync, /usr/bin/systemctl reboot

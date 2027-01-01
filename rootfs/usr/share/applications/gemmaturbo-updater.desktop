@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GemmaTurbo System Updater
+Comment=Update GemmaTurbo OS (bootc), Flatpaks, Decky Themes & Mesh Nodes
+Exec=/usr/bin/gemmaturbo-updater-gui
+Icon=system-software-update
+Terminal=false
+StartupNotify=false
+Categories=System;Settings;

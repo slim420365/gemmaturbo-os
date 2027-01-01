@@ -1,9 +1,9 @@
-# GemmaTurbo OS v5.1.0 — AYN Thor Native bootc Image
+# GemmaTurbo OS v5.2.0 — AYN Thor Native bootc Image
 # Layered directly on top of Armada OS (Fedora 44 ARM64, Kernel 7.2.6, Turnip Adreno 740)
 FROM ghcr.io/armada-os/armada:beta
 
 LABEL org.opencontainers.image.title="GemmaTurbo OS (AYN Thor)" \
-      org.opencontainers.image.version="5.1.0" \
+      org.opencontainers.image.version="5.2.0" \
       org.opencontainers.image.description="AYN Thor native bootc OS layer on Armada OS with omnipresent Bottom AI Deck, First-Boot/Upgrade Setup Wizard (custom user + wheel), dual-screen QtWebEngine Gemma Studio, Ollama ARM64/Vulkan, Decky QAM control, RGB AI sync, and Clamshell Accelerator mode." \
       org.opencontainers.image.source="https://github.com/slim420365/gemmaturbo-os"
 
@@ -38,7 +38,7 @@ RUN python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py
 RUN set -euo pipefail; \
     chmod 0755 /usr/bin/gemmaturbo-studio /usr/bin/gemmaturbo-bottom-deck \
                /usr/bin/gemmaturbo-ctl /usr/bin/gemmaturbo-hw /usr/bin/gemmaturbo-os-update \
-               /usr/bin/gemmaturbo-setup-wizard \
+               /usr/bin/gemmaturbo-setup-wizard /usr/bin/gemmaturbo-updater-gui \
                /usr/libexec/gemmaturbo/gemmaturbo-user-sync \
                /usr/libexec/gemmaturbo/gemmaturbo-rgb-daemon \
                /usr/libexec/gemmaturbo/gemmaturbo-lid-guard \
@@ -46,8 +46,8 @@ RUN set -euo pipefail; \
                /usr/libexec/gemmaturbo/bake-decky-plugins.py; \
     chmod 0440 /etc/sudoers.d/gemmaturbo; \
     mkdir -p /usr/lib/gemmaturbo; \
-    printf '%s\n' "5.1.0" > /usr/lib/gemmaturbo/version; \
+    printf '%s\n' "5.2.0" > /usr/lib/gemmaturbo/version; \
     systemctl enable gemmaturbo-user-sync.service gemmaturbo-rgb-daemon.service gemmaturbo-lid-guard.service tailscaled.service; \
     systemctl --global enable gemmaturbo-bottom-deck-gamemode.service || true; \
-    sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="GemmaTurbo OS 5.1.0 (AYN Thor \/ Armada)"/' /usr/lib/os-release || true; \
+    sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="GemmaTurbo OS 5.2.0 (AYN Thor \/ Armada)"/' /usr/lib/os-release || true; \
     bootc container lint || true
