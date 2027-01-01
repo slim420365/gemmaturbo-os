@@ -35,11 +35,27 @@ RUN set -euo pipefail; \
         mkdir -p /boot/dtb/qcom; \
         curl --proto '=https' --tlsv1.2 -fsSL "${THOR_DTB_URL}" -o /boot/dtb/qcom/qcs8550-ayn-thor.dtb; \
         for kdir in /usr/lib/modules/*; do \
-            if [ -d "$kdir" ]; then \
-                mkdir -p "$kdir/dtb/qcom"; \
-                cp -f /boot/dtb/qcom/qcs8550-ayn-thor.dtb "$kdir/dtb/qcom/qcs8550-ayn-thor.dtb"; \
+        if [ -d "$kdir" ] && [ -f "$kdir/vmlinuz" ]; then \
+            kver="$(basename "$kdir")"; \
+            MODS=""; \
+            for m in ufs_qcom ufshcd-pltfrm ufshcd-core phy-qcom-qmp-ufs sd_mod scsi_mod \
+                     pinctrl-sm8550 pinctrl-sm8550-lpass-lpi pinctrl-msm gcc-sm8550 dispcc-sm8550 gpucc-sm8550 tcsrcc-sm8550 \
+                     qcom_rpmh rpmh-regulator qcom-rpmh-rsc qcom_rpmhpd qnoc-sm8550 icc-rpmh icc-osm-l3 \
+                     cmd-db llcc-qcom spmi-pmic-arb qcom-spmi-pmic regmap-spmi qcom-geni-se i2c-qcom-geni \
+                     msm panel-chipone-icna35xx panel-chipwealth-ch13726a drm_display_helper drm_dp_aux_bus \
+                     btrfs vfat ext4; do \
+                if modinfo -k "$kver" -F filename "$m" 2>/dev/null | grep -q "\.ko"; then \
+                    MODS="$MODS $m"; \
+                fi; \
+            done; \
+            echo "Rebuilding QCS8550/AYN Thor initramfs for ${kver} with modules:${MODS}"; \
+            dracut --force --no-hostonly --zstd --add-drivers "$MODS" --kver "$kver" "$kdir/initramfs.img"; \
+            if modinfo -k "$kver" -F filename ufs_qcom 2>/dev/null | grep -q "\.ko"; then \
+                lsinitrd "$kdir/initramfs.img" | grep -q "ufs_qcom" || { echo "FATAL: ufs_qcom missing!"; exit 1; }; \
             fi; \
-        done; \
+            lsinitrd "$kdir/initramfs.img" | grep -q "panel-chipone-icna35xx" || { echo "FATAL: Thor OLED panel driver missing!"; exit 1; }; \
+        fi; \
+    done; \
     fi; \
     dnf install -y --setopt=install_weak_deps=False \
         plasma-desktop sddm kwin-wayland konsole dolphin kio-extras kio-gdrive kaccounts-providers gvfs-mtp \
