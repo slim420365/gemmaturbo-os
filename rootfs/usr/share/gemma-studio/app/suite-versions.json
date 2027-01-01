@@ -1,9 +1,9 @@
 {
-  "suite": "12.16.1",
-  "studio": "12.16.1",
-  "bench": "5.11.1",
-  "os_version": "6.1.1",
-  "gemmaturbo_os": "6.1.1",
-  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.1.1",
-  "notes": "Gemma Suite v12.16.1 (Studio v12.16.1 + Bench v5.11.1) + GemmaTurbo OS v6.1.1: Updates Ollama ARM64 download to official .tar.zst + zstd, fixes CI Gate 3 wildcard URL filter & BASE_IMAGE build-arg, adds python3-pyside6, alsa-ucm, qcom-firmware, and steam-devices to Containerfile, and bakes verified handheld logind.conf.d lid/suspend settings alongside independent Top/Bottom/Dual OLED brightness & PipeWire audio controls."
+  "suite": "12.17.0",
+  "studio": "12.17.0",
+  "bench": "5.12.0",
+  "os_version": "6.2.0",
+  "gemmaturbo_os": "6.2.0",
+  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.2.0",
+  "notes": "Gemma Suite v12.17.0 (Studio v12.17.0 + Bench v5.12.0) + GemmaTurbo OS v6.2.0: Fixes CI Gate 1 __pycache__ pollution so all 4 Pre-Flight CI Gates pass cleanly, adds open-source Fyra Labs Terra repo support (terra-gamescope & steam-notif-daemon), and supports direct Thor firmware overlay merging (Wi-Fi 7 WCN7850, BT 5.3, Adreno 740, QCS8550 ADSP/CDSP, AYN-Thor audio topology & ALSA UCM2) into the ARM64 bootc image."
 }

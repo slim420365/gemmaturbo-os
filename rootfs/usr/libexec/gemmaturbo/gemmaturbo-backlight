@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GemmaTurbo OS v6.1.1 — Locked-down AYN Thor Dual-OLED Backlight Writer.
+"""GemmaTurbo OS v6.2.0 — Locked-down AYN Thor Dual-OLED Backlight Writer.
 Writes ONLY to verified AYN Thor DSI backlight sysfs nodes:
   - top    -> /sys/class/backlight/ae96000.dsi.0 (DSI-2, max 4096)
   - bottom -> /sys/class/backlight/ae94000.dsi.0 (DSI-1, max 255)

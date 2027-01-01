@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS v6.1.1 — 100% Open-Source 8-Zone Joystick RGB AI Status Daemon for AYN Thor.
+GemmaTurbo OS v6.2.0 — 100% Open-Source 8-Zone Joystick RGB AI Status Daemon for AYN Thor.
 Watches /run/gemmaturbo/rgb-state and drives mainline Linux /sys/class/leds/rgb:{l1..l4,r1..r4}.
 Dynamically reads each LED's `multi_index` (AYN Thor hardware uses `blue green red` / BGR).
 """

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# GemmaTurbo OS v6.1.1 — One-Click First-Install & Full Asset Setup (AYN Thor)
+# GemmaTurbo OS v6.2.0 — One-Click First-Install & Full Asset Setup (AYN Thor)
 # Automatically sets up EVERYTHING on first install:
 #   1. Pulls & installs Decky plugins: CSS Loader, Animation Changer, GemmaTurbo Control
 #   2. Installs & activates CSS Loader themes (GemmaTurbo-System-UI, Clean-Console-Home)
 #   3. Installs & activates GemmaTurbo OS boot & suspend animations in BOTH
 #      Animation Changer and Steam uioverrides/movies
-#   4. Switches / upgrades to native GemmaTurbo OS v6.1.1 bootc image
-#      (ghcr.io/slim420365/gemmaturbo-os:latest) with Studio v12.16.1 + Ollama ARM64
+#   4. Switches / upgrades to native GemmaTurbo OS v6.2.0 bootc image
+#      (ghcr.io/slim420365/gemmaturbo-os:latest) with Studio v12.17.0 + Ollama ARM64
 # ==============================================================================
 set -euo pipefail
 
@@ -44,7 +44,7 @@ on_error() {
 trap on_error ERR
 
 echo "========================================================================"
-echo "  GemmaTurbo OS v6.1.1 + Gemma Studio v12.16.1 — First-Install Setup"
+echo "  GemmaTurbo OS v6.2.0 + Gemma Studio v12.17.0 — First-Install Setup"
 echo "  Decky (CSS Loader + Animation Changer) · Boot & Suspend Movies · bootc"
 echo "  Log: $INSTALL_LOG"
 echo "========================================================================"
@@ -138,7 +138,7 @@ rm -f "$HOME/Desktop"/*[Aa]rmada*[Uu]pdate*.desktop \
 
 # [4/4] Switch / upgrade native bootc OS image (when running on a bootc ARM64 system)
 if [[ "$SKIP_BOOTC" -eq 0 ]] && command -v bootc >/dev/null 2>&1; then
-  echo "[4/4] Deploying native GemmaTurbo OS v6.1.1 bootc image ($BOOTC_IMAGE)..."
+  echo "[4/4] Deploying native GemmaTurbo OS v6.2.0 bootc image ($BOOTC_IMAGE)..."
   if sudo /usr/bin/bootc status 2>/dev/null | grep -qi "gemmaturbo-os"; then
     sudo /usr/bin/bootc upgrade
   else
@@ -146,10 +146,10 @@ if [[ "$SKIP_BOOTC" -eq 0 ]] && command -v bootc >/dev/null 2>&1; then
   fi
   echo
   echo "========================================================================"
-  echo "  GemmaTurbo OS v6.1.1 STAGED! Reboot your AYN Thor to complete."
+  echo "  GemmaTurbo OS v6.2.0 STAGED! Reboot your AYN Thor to complete."
   echo "  - CSS Loader + Animation Changer + GemmaTurbo Control installed"
   echo "  - GemmaTurbo OS Boot & Suspend animations active"
-  echo "  - Frameless Bottom AI Deck + Gemma Studio v12.16.1 ready on reboot"
+  echo "  - Frameless Bottom AI Deck + Gemma Studio v12.17.0 ready on reboot"
   echo "========================================================================"
 else
   echo "[4/4] Skipping bootc image switch (--skip-bootc or bootc not present)."
