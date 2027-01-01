@@ -110,7 +110,13 @@ RUN set -euo pipefail; \
         if [ -d "$kdir" ] && [ -f "$kdir/vmlinuz" ]; then \
             kver="$(basename "$kdir")"; \
             echo "Rebuilding QCS8550/AYN Thor initramfs for ${kver}..."; \
-            dracut --force --no-hostonly --zstd --kver "$kver" "$kdir/initramfs.img"; \
+            THOR_DRIVERS=""; \
+            for m in ufs_qcom ufshcd_core ufshcd_pltfrm phy_qcom_qmp_ufs phy_qcom_qmp_combo phy_qcom_qmp_usb phy_qcom_qmp_pcie gcc_sm8550 dispcc_sm8550 gpucc_sm8550 tcsrcc_sm8550 camcc_sm8550 videocc_sm8550 pinctrl_sm8550 pinctrl_sm8550_lpass_lpi qcom_rpmh rpmh_regulator rpmhpd cmd_db icc_rpmh qnoc_sm8550 qcom_spmi_pmic spmi_pmic_arb pm8941_pwrkey qcom_pon i2c_qcom_geni spi_geni_qcom qcom_geni_se msm drm_display_helper drm_dp_aux_bus panel_chipone_icna35xx panel_novatek_nt36672a panel_visionox_vtdr6130 dwc3 dwc3_qcom xhci_plat_hcd sdhci_msm nvme btrfs; do \
+                fn="$(modinfo -k "$kver" -F filename "$m" 2>/dev/null || true)"; \
+                case "$fn" in *.ko|*.ko.xz|*.ko.zst|*.ko.gz) THOR_DRIVERS="$THOR_DRIVERS $m" ;; esac; \
+            done; \
+            echo "Thor loadable initramfs drivers:${THOR_DRIVERS}"; \
+            dracut --force --no-hostonly --zstd --add-drivers "$THOR_DRIVERS" --kver "$kver" "$kdir/initramfs.img"; \
             for req in ufs_qcom phy_qcom_qmp_ufs gcc_sm8550 pinctrl_sm8550 msm; do \
                 fn="$(modinfo -k "$kver" -F filename "$req" 2>/dev/null || true)"; \
                 if [ "$fn" = "(builtin)" ]; then \
