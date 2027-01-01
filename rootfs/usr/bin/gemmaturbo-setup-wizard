@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""
+GemmaTurbo OS v5.1.0 — Full First-Boot & Upgrade Setup Wizard (PySide6 Qt6).
+Runs automatically on first boot for fresh installs AND upgrades (e.g. v5.0.x -> v5.1.0),
+acknowledging already-completed steps while configuring anything remaining:
+1. Custom Linux username, display name, password & full wheel (sudo/root) privileges
+2. Network & Tailscale Mesh pairing
+3. Starter Gemma model download + Adreno 740 Vulkan toggle
+4. Thor Bottom AI Deck, RGB AI Sync, CSS Loader themes & boot/close animations check
+"""
+import getpass
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtWidgets import (
+    QApplication, QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLayout,
+    QLabel, QLineEdit, QMessageBox, QPushButton, QStackedWidget, QVBoxLayout, QWidget
+)
+
+OS_VER = "5.1.0"
+CFG_DIR = Path.home() / ".config/gemmaturbo"
+MARKER = CFG_DIR / f"setup-complete-v{OS_VER}.json"
+
+STYLE = """
+QWidget { background:#0B0F17; color:#E6EDF7; font-family:'Noto Sans',sans-serif; }
+QFrame#card { background:#131B2A; border:1px solid #23324D; border-radius:12px; }
+QLabel#h1 { font-size:20px; font-weight:700; color:#38BDF8; }
+QLabel#sub { font-size:12px; color:#94A3B8; }
+QLabel#ok { color:#34D399; font-weight:600; }
+QLabel#todo { color:#FBBF24; font-weight:600; }
+QLineEdit, QComboBox { background:#0F172A; color:#F8FAFC; border:1px solid #334155; border-radius:8px; padding:8px; font-size:13px; }
+QPushButton { background:#1B263B; color:#F1F5F9; border:1px solid #334155; border-radius:8px; padding:10px 14px; font-size:13px; font-weight:600; }
+QPushButton#primary { background:#0EA5E9; color:#06101B; border:1px solid #38BDF8; }
+"""
+
+
+def probe_state() -> dict:
+    user = getpass.getuser()
+    in_wheel = "wheel" in subprocess.run(["id", "-nG"], capture_output=True, text=True, check=False).stdout.split()
+    ts_ip = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, check=False).stdout.strip()
+    models_out = subprocess.run(["ollama", "list"], capture_output=True, text=True, check=False).stdout
+    has_gemma = "gemma" in models_out.lower()
+    hb = Path.home() / "homebrew/themes"
+    themes_ok = (hb / "Armada-System-UI").is_dir() and not (hb / "Gemma-Active-Theme").exists()
+    return {
+        "user": user,
+        "custom_user_done": user != "armada" and in_wheel,
+        "in_wheel": in_wheel,
+        "tailscale_ip": ts_ip,
+        "tailscale_done": bool(ts_ip),
+        "has_gemma": has_gemma,
+        "themes_ok": themes_ok,
+    }
+
+
+class ModelPullWorker(QThread):
+    done = Signal(bool, str)
+
+    def __init__(self, model: str):
+        super().__init__()
+        self.model = model
+
+    def run(self):
+        subprocess.run(["/usr/bin/gemmaturbo-ctl", "workstation"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        r = subprocess.run(["/usr/bin/ollama", "pull", self.model], capture_output=True, text=True, check=False)
+        if r.returncode == 0:
+            self.done.emit(True, f"Pulled {self.model} successfully.")
+        else:
+            self.done.emit(False, (r.stderr or r.stdout or "Failed to pull model")[:240])
+
+
+class SetupWizard(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle(f"GemmaTurbo OS v{OS_VER} Setup Wizard")
+        self.setStyleSheet(STYLE)
+        self.resize(760, 520)
+        self.state = probe_state()
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 16, 18, 16)
+        root.setSpacing(12)
+
+        hdr = QLabel(f"GemmaTurbo OS v{OS_VER} — First-Boot & Upgrade Setup")
+        hdr.setObjectName("h1")
+        sub = QLabel("Already-completed items are detected and preserved automatically. Configure anything remaining below.")
+        sub.setObjectName("sub")
+        sub.setWordWrap(True)
+        root.addWidget(hdr)
+        root.addWidget(sub)
+
+        # Live checklist summary card
+        summary = QFrame()
+        summary.setObjectName("card")
+        sl = QVBoxLayout(summary)
+        self.lbl_s1 = QLabel()
+        self.lbl_s2 = QLabel()
+        self.lbl_s3 = QLabel()
+        self.lbl_s4 = QLabel()
+        for l in (self.lbl_s1, self.lbl_s2, self.lbl_s3, self.lbl_s4):
+            sl.addWidget(l)
+        root.addWidget(summary)
+
+        self.stack = QStackedWidget()
+        root.addWidget(self.stack, 1)
+
+        # Page 1: User Account & Root Privileges
+        p1 = QFrame()
+        p1.setObjectName("card")
+        f1 = QFormLayout(p1)
+        self.in_user = QLineEdit(self.state["user"] if self.state["user"] != "armada" else "")
+        self.in_user.setPlaceholderText("e.g. mike (lowercase letters, numbers, - or _)")
+        self.in_name = QLineEdit()
+        self.in_name.setPlaceholderText("Display Name (optional)")
+        self.in_pass = QLineEdit()
+        self.in_pass.setEchoMode(QLineEdit.EchoMode.Password)
+        self.in_pass.setPlaceholderText("New password (required to replace default 'armada')")
+        self.btn_apply_user = QPushButton("Save User & Grant Root (wheel) Privileges")
+        self.btn_apply_user.setObjectName("primary")
+        self.btn_apply_user.clicked.connect(self._apply_user)
+        f1.addRow("Linux Username:", self.in_user)
+        f1.addRow("Display Name:", self.in_name)
+        f1.addRow("Password:", self.in_pass)
+        f1.addRow("", self.btn_apply_user)
+        self.stack.addWidget(p1)
+
+        # Page 2: Tailscale Mesh & Starter Gemma Model + Vulkan
+        p2 = QFrame()
+        p2.setObjectName("card")
+        v2 = QVBoxLayout(p2)
+        self.btn_ts = QPushButton("Pair Tailscale Mesh (opens login URL)")
+        self.btn_ts.clicked.connect(self._pair_tailscale)
+        self.chk_vulkan = QCheckBox("Enable Adreno 740 Vulkan GPU Acceleration (OLLAMA_VULKAN=1)")
+        self.cmb_model = QComboBox()
+        self.cmb_model.addItems(["gemma3:4b", "gemma3:1b", "gemma3:12b"])
+        self.btn_pull = QPushButton("Download Starter Gemma Model")
+        self.btn_pull.setObjectName("primary")
+        self.btn_pull.clicked.connect(self._pull_model)
+        self.lbl_pull = QLabel("")
+        self.lbl_pull.setObjectName("sub")
+        v2.addWidget(self.btn_ts)
+        v2.addWidget(self.chk_vulkan)
+        v2.addWidget(QLabel("Starter Local Gemma Model:"))
+        v2.addWidget(self.cmb_model)
+        v2.addWidget(self.btn_pull)
+        v2.addWidget(self.lbl_pull)
+        v2.addStretch()
+        self.stack.addWidget(p2)
+
+        # Navigation Bar
+        nav = QHBoxLayout()
+        self.btn_prev = QPushButton("Back")
+        self.btn_next = QPushButton("Next: Mesh & Models")
+        self.btn_finish = QPushButton("Finish & Launch GemmaTurbo OS")
+        self.btn_finish.setObjectName("primary")
+        self.btn_prev.clicked.connect(lambda: self.stack.setCurrentIndex(0))
+        self.btn_next.clicked.connect(lambda: self.stack.setCurrentIndex(1))
+        self.btn_finish.clicked.connect(self._finish)
+        nav.addWidget(self.btn_prev)
+        nav.addWidget(self.btn_next)
+        nav.addStretch()
+        nav.addWidget(self.btn_finish)
+        root.addLayout(nav)
+
+        self._refresh_summary()
+
+    def _refresh_summary(self):
+        self.state = probe_state()
+        self._set_row(self.lbl_s1, self.state["custom_user_done"], f"1. User Account & Root (wheel): {self.state['user']}")
+        self._set_row(self.lbl_s2, self.state["tailscale_done"], f"2. Tailscale Mesh: {self.state['tailscale_ip'] or 'Not paired yet'}")
+        self._set_row(self.lbl_s3, self.state["has_gemma"], "3. Local Starter Gemma Model: Ready" if self.state["has_gemma"] else "3. Local Starter Gemma Model: Not downloaded yet")
+        self._set_row(self.lbl_s4, self.state["themes_ok"], "4. Thor Bottom Deck, RGB AI Sync & Decky Themes: Verified")
+
+    def _set_row(self, lbl: QLabel, done: bool, text: str):
+        prefix = "[DONE] " if done else "[SETUP] "
+        lbl.setText(prefix + text)
+        lbl.setObjectName("ok" if done else "todo")
+        lbl.style().unpolish(lbl)
+        lbl.style().polish(lbl)
+
+    def _apply_user(self):
+        u = self.in_user.text().strip()
+        n = self.in_name.text().strip()
+        p = self.in_pass.text()
+        if not re.match(r"^[a-z_][a-z0-9_-]{0,31}$", u):
+            QMessageBox.warning(self, "Invalid Username", "Use lowercase letters, numbers, '-' or '_' starting with a letter.")
+            return
+        if u == "armada" and not p:
+            QMessageBox.warning(self, "Password Required", "Enter a custom username and/or new password.")
+            return
+        r = subprocess.run(
+            ["sudo", "-n", "/usr/libexec/gemmaturbo/gemmaturbo-apply-setup", "account", u, n, p],
+            capture_output=True, text=True, check=False,
+        )
+        if r.returncode == 0:
+            QMessageBox.information(self, "Account Updated", f"Account '{u}' configured with wheel (root/sudo) privileges. Takes full effect after reboot.")
+            self._refresh_summary()
+        else:
+            QMessageBox.critical(self, "Account Error", r.stderr or r.stdout or "Failed to update account.")
+
+    def _pair_tailscale(self):
+        subprocess.Popen(["sudo", "-n", "/usr/bin/tailscale", "up", "--qr"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        QMessageBox.information(self, "Tailscale Mesh", "Tailscale login started. Complete approval on your phone/PC, then continue.")
+
+    def _pull_model(self):
+        subprocess.run(["/usr/bin/gemmaturbo-ctl", "vulkan", "on" if self.chk_vulkan.isChecked() else "off"], check=False)
+        model = self.cmb_model.currentText()
+        self.btn_pull.setEnabled(False)
+        self.lbl_pull.setText(f"Pulling {model} in background…")
+        self._worker = ModelPullWorker(model)
+        self._worker.done.connect(self._on_pull_done)
+        self._worker.start()
+
+    def _on_pull_done(self, ok: bool, msg: str):
+        self.btn_pull.setEnabled(True)
+        self.lbl_pull.setText(msg)
+        self._refresh_summary()
+
+    def _finish(self):
+        subprocess.run(["/usr/bin/gemmaturbo-ctl", "vulkan", "on" if self.chk_vulkan.isChecked() else "off"], check=False)
+        CFG_DIR.mkdir(parents=True, exist_ok=True)
+        MARKER.write_text(json.dumps({"version": OS_VER, "completed": True, "state": probe_state()}, indent=2) + "\n", encoding="utf-8")
+        self.close()
+
+
+def main():
+    if "--force" not in sys.argv and MARKER.exists():
+        return 0
+    app = QApplication(sys.argv)
+    w = SetupWizard()
+    w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

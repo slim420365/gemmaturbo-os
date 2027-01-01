@@ -1,1 +1,2 @@
-armada ALL=(root) NOPASSWD: /usr/bin/armada-power
+# GemmaTurbo OS v5.1.0 — Passwordless hardware profile & first-boot setup helper for %wheel
+%wheel ALL=(root) NOPASSWD: /usr/bin/armada-power, /usr/libexec/gemmaturbo/gemmaturbo-apply-setup, /usr/bin/tailscale

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# GemmaTurbo OS v5.1.0 — Privileged First-Boot / Upgrade Setup Applier (UID 1000 safe rename + wheel)
+set -euo pipefail
+
+ACTION="${1:-}"
+shift || true
+
+case "$ACTION" in
+    account)
+        NEW_USER="${1:-}"
+        FULL_NAME="${2:-}"
+        NEW_PASS="${3:-}"
+        if [[ -z "$NEW_USER" || ! "$NEW_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+            echo "Invalid username: $NEW_USER" >&2
+            exit 2
+        fi
+        CUR_USER="$(getent passwd 1000 | cut -d: -f1)"
+        CUR_HOME="$(getent passwd 1000 | cut -d: -f6)"
+        if [[ "$NEW_USER" != "$CUR_USER" ]]; then
+            NEW_HOME="/var/home/${NEW_USER}"
+            # Rename group + user in place on UID 1000 and move home cleanly
+            groupmod -n "$NEW_USER" "$CUR_USER" 2>/dev/null || true
+            usermod -l "$NEW_USER" -d "$NEW_HOME" -m "$CUR_USER" 2>/dev/null || usermod -l "$NEW_USER" "$CUR_USER"
+            # Maintain /var/home/armada compatibility symlink for upstream Armada hooks
+            if [[ "$CUR_HOME" == "/var/home/armada" && ! -e "/var/home/armada" ]]; then
+                ln -s "$NEW_HOME" /var/home/armada
+            fi
+        fi
+        if [[ -n "$FULL_NAME" ]]; then
+            usermod -c "$FULL_NAME" "$NEW_USER" || true
+        fi
+        usermod -aG wheel "$NEW_USER" || true
+        if [[ -n "$NEW_PASS" ]]; then
+            printf '%s:%s\n' "$NEW_USER" "$NEW_PASS" | chpasswd
+        fi
+        # Update SDDM autologin & Armada MTP user override
+        mkdir -p /etc/sddm.conf.d /etc/systemd/system/armada-mtp.service.d
+        cat > /etc/sddm.conf.d/zz-gemmaturbo-user.conf << EOF
+[Autologin]
+User=${NEW_USER}
+EOF
+        cat > /etc/systemd/system/armada-mtp.service.d/10-gemmaturbo-user.conf << EOF
+[Service]
+User=${NEW_USER}
+EOF
+        systemctl daemon-reload || true
+        echo "OK:$NEW_USER"
+        ;;
+    *)
+        echo "Usage: gemmaturbo-apply-setup account <username> <full_name> <password>" >&2
+        exit 2
+        ;;
+esac

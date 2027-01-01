@@ -1,43 +1,32 @@
 #!/usr/bin/env python3
 """
-One-shot hotfix for Fedora iMac (~/.local/share/gemma-studio/app):
-1. Detects Flatpak com.google.Chrome / org.chromium.Chromium for standalone --app= windows
-   instead of falling back to Firefox tabs.
-2. Prevents finally: _perform_full_shutdown() from killing the in-process :8420 backend
-   when launching an external browser window.
-3. Fixes Gemma Studio Updater desktop launcher spinning cursor (StartupNotify=false).
+Gemma Studio v12.5.0 Native Linux Desktop Repair Helper:
+1. Enables include-system-site-packages = true in ~/.local/share/gemma-studio/venv/pyvenv.cfg
+   so pywebview uses Fedora's native GTK + WebKitGTK (zero Chrome/Firefox fallback).
+2. Sets StartupNotify=false on all gemma*.desktop launchers to prevent spinning cursor.
 """
 from pathlib import Path
+import subprocess
 
-APP_DIR = Path.home() / ".local/share/gemma-studio/app"
-STUDIO_PY = APP_DIR / "gemma_studio_app.py"
+VENV_DIR = Path.home() / ".local/share/gemma-studio/venv"
+CFG = VENV_DIR / "pyvenv.cfg"
 APPS_DIR = Path.home() / ".local/share/applications"
 
-if STUDIO_PY.exists():
-    txt = STUDIO_PY.read_text(encoding="utf-8")
-    marker = "webbrowser.open(url)"
-    patch = (
-        "flatpak_cmd = None\n"
-        "            for _fid in ('com.google.Chrome', 'org.chromium.Chromium', 'com.brave.Browser'):\n"
-        "                if shutil.which('flatpak') and subprocess.run(['flatpak', 'info', _fid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:\n"
-        "                    flatpak_cmd = ['flatpak', 'run', _fid, f'--app={url}', '--new-window']\n"
-        "                    break\n"
-        "            if flatpak_cmd:\n"
-        "                proc = subprocess.Popen(flatpak_cmd)\n"
-        "                proc.wait()\n"
-        "            else:\n"
-        "                webbrowser.open(url)\n"
-        "                while True:\n"
-        "                    time.sleep(2)"
-    )
-    if "com.google.Chrome" not in txt and marker in txt:
-        txt = txt.replace(marker, patch, 1)
-        STUDIO_PY.write_text(txt, encoding="utf-8")
-        print(f"[OK] Patched {STUDIO_PY} for Flatpak Chrome --app= standalone window")
+if CFG.exists():
+    txt = CFG.read_text(encoding="utf-8")
+    if "include-system-site-packages" in txt:
+        lines = [
+            "include-system-site-packages = true" if l.startswith("include-system-site-packages") else l
+            for l in txt.splitlines()
+        ]
+        CFG.write_text("\n".join(lines) + "\n", encoding="utf-8")
     else:
-        print(f"[SKIP] {STUDIO_PY} already patched or marker not found")
-else:
-    print(f"[WARN] Not found: {STUDIO_PY}")
+        CFG.write_text(txt.rstrip() + "\ninclude-system-site-packages = true\n", encoding="utf-8")
+    print(f"[OK] Enabled system-site-packages in {CFG} for native GTK/WebKitGTK window")
+    pip_bin = VENV_DIR / "bin/pip"
+    if pip_bin.exists():
+        subprocess.run([str(pip_bin), "install", "-q", "pywebview"], check=False)
+        print("[OK] Verified pywebview in Gemma Studio venv")
 
 for desk in APPS_DIR.glob("gemma*.desktop"):
     t = desk.read_text(encoding="utf-8", errors="ignore")

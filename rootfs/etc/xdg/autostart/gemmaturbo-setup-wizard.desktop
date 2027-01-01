@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=GemmaTurbo OS First-Boot Setup Wizard
+Exec=/usr/bin/gemmaturbo-setup-wizard
+Terminal=false
+StartupNotify=false
+X-KDE-autostart-after=panel

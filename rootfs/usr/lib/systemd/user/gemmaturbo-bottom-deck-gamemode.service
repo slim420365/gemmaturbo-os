@@ -1,15 +1,14 @@
 [Unit]
-Description=GemmaTurbo Omnipresent Thor Bottom AI Deck (Game Mode DSI-1)
-PartOf=armada-bottom-gamescope.service
-Wants=armada-bottom-gamescope.service
-After=armada-bottom-gamescope.service
+Description=GemmaTurbo Omnipresent Bottom AI Deck (Game Mode DSI-1)
+After=graphical-session.target
 Conflicts=armada-bottom-screen.service
-StartLimitIntervalSec=0
+ConditionPathExists=%t/armada-bottom-env
 
 [Service]
+Type=simple
 ExecStart=/usr/bin/armada-run-bottom -- /usr/bin/gemmaturbo-bottom-deck
 Restart=always
 RestartSec=2
 
 [Install]
-WantedBy=gamescope-session-plus@steam.service
+WantedBy=default.target

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Runs on boot after /var/home/armada mounts, before plugin_loader.service & sddm.service.
-# Seeds CSS Loader themes (Armada-System-UI + Clean-Console-Home), deletes Gemma-Active-Theme,
-# seeds Boot & Close animations, and installs unified Desktop & Steam launchers.
+# GemmaTurbo OS v5.1.0 — Runs on boot after /var/home mounts, before plugin_loader & sddm.
+# Dynamically resolves UID 1000 (works both before and after custom username setup).
 set -euo pipefail
 
-USER_NAME="armada"
-HOME_DIR="/var/home/${USER_NAME}"
+USER_NAME="$(getent passwd 1000 | cut -d: -f1 || true)"
+HOME_DIR="$(getent passwd 1000 | cut -d: -f6 || true)"
+[[ -n "$USER_NAME" && -d "$HOME_DIR" ]] || exit 0
 HB="${HOME_DIR}/homebrew"
 
-[[ -d "$HOME_DIR" ]] || exit 0
+# 0. Purge stale legacy user systemd units that shadow /usr/lib/systemd/user/
+rm -f "${HOME_DIR}/.config/systemd/user/gemma-studio.service"       "${HOME_DIR}/.config/systemd/user/ollama.service"       "${HOME_DIR}/.config/systemd/user/default.target.wants/gemma-studio.service"       "${HOME_DIR}/.config/systemd/user/default.target.wants/ollama.service"
 
 # 1. CSS Loader themes: seed Armada-System-UI & Clean-Console-Home, PURGE Gemma-Active-Theme
 mkdir -p "${HB}/themes"
@@ -35,11 +36,10 @@ if [[ -f /usr/share/gemmaturbo/movies/gemmaturbo_os_close.webm ]]; then
     cp -f /usr/share/gemmaturbo/movies/gemmaturbo_os_close.webm "${STEAM_MOVIES}/deck_suspend.webm"
 fi
 
-# 3. Clean unified Desktop icon (replace any legacy broken "Gemma Studio 12" shortcut)
+# 3. Clean unified Desktop icon + Setup Wizard shortcut
 DESKTOP_DIR="${HOME_DIR}/Desktop"
 mkdir -p "$DESKTOP_DIR" "${HOME_DIR}/.local/share/applications" "${HOME_DIR}/.config/gemmaturbo" "${HOME_DIR}/.local/share/gemma-studio"
-rm -f "${DESKTOP_DIR}/gemma-studio-12.desktop" "${DESKTOP_DIR}/Gemma-Studio-12.desktop" \
-      "${HOME_DIR}/.local/share/applications/gemma-studio-12.desktop"
+rm -f "${DESKTOP_DIR}/gemma-studio-12.desktop" "${DESKTOP_DIR}/Gemma-Studio-12.desktop"       "${HOME_DIR}/.local/share/applications/gemma-studio-12.desktop"
 cp -f /usr/share/applications/gemmaturbo-studio.desktop "${DESKTOP_DIR}/Gemma-Studio.desktop"
 chmod +x "${DESKTOP_DIR}/Gemma-Studio.desktop"
 
@@ -55,21 +55,4 @@ OLLAMA_VULKAN=0
 EOF
 fi
 
-chown -R "${USER_NAME}:${USER_NAME}" "${HB}/themes" "${HB}/data" \
-    "${HOME_DIR}/.local/share/Steam/config/uioverrides" \
-    "${DESKTOP_DIR}/Gemma-Studio.desktop" \
-    "${HOME_DIR}/.config/gemmaturbo" \
-    "${HOME_DIR}/.local/share/gemma-studio" 2>/dev/null || true
-
-# 5. Purge stale manual user systemd unit overrides so baked /usr/lib/systemd/user units always win
-rm -f "${HOME_DIR}/.config/systemd/user/gemma-studio.service" \
-      "${HOME_DIR}/.config/systemd/user/ollama.service" \
-      "${HOME_DIR}/.config/systemd/user/default.target.wants/gemma-studio.service" \
-      "${HOME_DIR}/.config/systemd/user/default.target.wants/ollama.service"
-
-# 6. Wire omnipresent Thor Bottom AI Deck into Steam Game Mode (replacing Armada's bottom Plasma shell)
-mkdir -p "${HOME_DIR}/.config/systemd/user/gamescope-session-plus@steam.service.wants"
-rm -f "${HOME_DIR}/.config/systemd/user/gamescope-session-plus@steam.service.wants/armada-bottom-screen.service"
-ln -sfn /usr/lib/systemd/user/gemmaturbo-bottom-deck-gamemode.service \
-        "${HOME_DIR}/.config/systemd/user/gamescope-session-plus@steam.service.wants/gemmaturbo-bottom-deck-gamemode.service"
-chown -R "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.config/systemd" 2>/dev/null || true
+chown -R "${USER_NAME}:${USER_NAME}" "${HB}/themes" "${HB}/data"     "${HOME_DIR}/.local/share/Steam/config/uioverrides"     "${DESKTOP_DIR}/Gemma-Studio.desktop"     "${HOME_DIR}/.config/gemmaturbo"     "${HOME_DIR}/.local/share/gemma-studio" 2>/dev/null || true

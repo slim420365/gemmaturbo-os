@@ -1,42 +1,88 @@
 #!/usr/bin/env python3
+"""
+GemmaTurbo OS v5.1.0 — Omnipresent Thor Bottom AI Deck (DSI-1).
+Starts automatically at boot in BOTH Steam Game Mode (via armada-run-bottom)
+and Plasma Desktop Mode (via /etc/xdg/autostart), whether or not Gemma Studio is open.
+"""
 import json
+import os
 import subprocess
 import sys
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+    QApplication, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget, QFrame
 )
 
 STYLE = """
-QWidget { background-color: #0B0F17; color: #E6EDF7; font-family: 'Noto Sans', sans-serif; }
-QFrame#card { background-color: #131B2A; border: 1px solid #23324D; border-radius: 10px; }
-QLabel#title { font-size: 14px; font-weight: 700; color: #38BDF8; }
-QLabel#sub { font-size: 11px; color: #94A3B8; }
-QLabel#metric { font-size: 12px; font-weight: 700; color: #F8FAFC; }
-QPushButton { background-color: #1B263B; color: #F1F5F9; border: 1px solid #334155; border-radius: 8px; padding: 8px 6px; font-size: 12px; font-weight: 600; }
-QPushButton:pressed { background-color: #0284C7; }
-QPushButton#activeBtn { background-color: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; }
-QPushButton#amberBtn { background-color: #D97706; color: #0B0F17; border: 1px solid #F59E0B; }
-QPushButton#studioBtn { background-color: #4F46E5; color: #FFFFFF; border: 1px solid #818CF8; }
+QWidget {
+    background-color: #0B0F17;
+    color: #E6EDF7;
+    font-family: 'Noto Sans', sans-serif;
+}
+QFrame#card {
+    background-color: #131B2A;
+    border: 1px solid #23324D;
+    border-radius: 10px;
+}
+QLabel#title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #38BDF8;
+}
+QLabel#sub {
+    font-size: 11px;
+    color: #94A3B8;
+}
+QLabel#metric {
+    font-size: 13px;
+    font-weight: 700;
+    color: #F8FAFC;
+}
+QPushButton {
+    background-color: #1B263B;
+    color: #F1F5F9;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+QPushButton:pressed {
+    background-color: #0284C7;
+}
+QPushButton#activeBtn {
+    background-color: #0EA5E9;
+    color: #06101B;
+    border: 1px solid #38BDF8;
+}
+QPushButton#amberBtn {
+    background-color: #D97706;
+    color: #0B0F17;
+    border: 1px solid #F59E0B;
+}
+QPushButton#studioBtn {
+    background-color: #0F766E;
+    color: #ECFEFF;
+    border: 1px solid #2DD4BF;
+}
 """
+
 
 class BottomDeck(QWidget):
     def __init__(self, desktop_mode: bool = False):
         super().__init__()
         self.setWindowTitle("GemmaTurbo Bottom AI Deck")
         self.setStyleSheet(STYLE)
-        if desktop_mode:
-            self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnBottomHint)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 8, 10, 8)
-        root.setSpacing(7)
+        root.setSpacing(8)
 
         hdr = QHBoxLayout()
         self.lbl_title = QLabel("GEMMATURBO // THOR DECK")
         self.lbl_title.setObjectName("title")
-        self.lbl_status = QLabel("BOOTING")
+        self.lbl_status = QLabel("ONLINE")
         self.lbl_status.setObjectName("sub")
         hdr.addWidget(self.lbl_title)
         hdr.addStretch()
@@ -46,8 +92,9 @@ class BottomDeck(QWidget):
         card = QFrame()
         card.setObjectName("card")
         cg = QGridLayout(card)
-        cg.setContentsMargins(10, 7, 10, 7)
-        cg.setSpacing(5)
+        cg.setContentsMargins(10, 8, 10, 8)
+        cg.setSpacing(6)
+
         self.m_cpu = QLabel("CPU --°C")
         self.m_gpu = QLabel("GPU --°C")
         self.m_fan = QLabel("FAN -- RPM")
@@ -56,24 +103,31 @@ class BottomDeck(QWidget):
         self.m_ip = QLabel("MESH --")
         for lbl in (self.m_cpu, self.m_gpu, self.m_fan, self.m_bat, self.m_ram, self.m_ip):
             lbl.setObjectName("metric")
-        cg.addWidget(self.m_cpu, 0, 0); cg.addWidget(self.m_gpu, 0, 1); cg.addWidget(self.m_fan, 0, 2)
-        cg.addWidget(self.m_bat, 1, 0); cg.addWidget(self.m_ram, 1, 1); cg.addWidget(self.m_ip, 1, 2)
+
+        cg.addWidget(self.m_cpu, 0, 0)
+        cg.addWidget(self.m_gpu, 0, 1)
+        cg.addWidget(self.m_fan, 0, 2)
+        cg.addWidget(self.m_bat, 1, 0)
+        cg.addWidget(self.m_ram, 1, 1)
+        cg.addWidget(self.m_ip, 1, 2)
         root.addWidget(card)
 
         modes = QHBoxLayout()
         self.btn_work = QPushButton("Workstation")
         self.btn_accel = QPushButton("Accelerator")
         self.btn_game = QPushButton("Gaming")
-        self.btn_work.clicked.connect(lambda: self._run_ctl("workstation"))
-        self.btn_accel.clicked.connect(lambda: self._run_ctl("accelerator"))
-        self.btn_game.clicked.connect(lambda: self._run_ctl("gaming"))
-        modes.addWidget(self.btn_work); modes.addWidget(self.btn_accel); modes.addWidget(self.btn_game)
+        self.btn_work.clicked.connect(lambda: self._run_ctl_sync("workstation"))
+        self.btn_accel.clicked.connect(lambda: self._run_ctl_sync("accelerator"))
+        self.btn_game.clicked.connect(lambda: self._run_ctl_sync("gaming"))
+        modes.addWidget(self.btn_work)
+        modes.addWidget(self.btn_accel)
+        modes.addWidget(self.btn_game)
         root.addLayout(modes)
 
         grid = QGridLayout()
         grid.setSpacing(6)
         self.btn_vulkan = QPushButton("Adreno Vulkan: OFF")
-        self.btn_rgb = QPushButton("RGB: RESTORE")
+        self.btn_rgb = QPushButton("RGB: READY")
         self.btn_perf = QPushButton("Power: Balanced")
         self.btn_studio = QPushButton("Launch Studio")
         self.btn_studio.setObjectName("studioBtn")
@@ -83,15 +137,17 @@ class BottomDeck(QWidget):
         self.btn_perf.clicked.connect(self._cycle_power)
         self.btn_studio.clicked.connect(self._launch_studio)
 
-        grid.addWidget(self.btn_vulkan, 0, 0); grid.addWidget(self.btn_rgb, 0, 1)
-        grid.addWidget(self.btn_perf, 1, 0); grid.addWidget(self.btn_studio, 1, 1)
+        grid.addWidget(self.btn_vulkan, 0, 0)
+        grid.addWidget(self.btn_rgb, 0, 1)
+        grid.addWidget(self.btn_perf, 1, 0)
+        grid.addWidget(self.btn_studio, 1, 1)
         root.addLayout(grid)
 
         self._vulkan_on = False
-        self._rgb_states = ["ready", "thinking", "accelerator", "restore"]
-        self._rgb_idx = 3
+        self._rgb_states = ["ready", "thinking", "accelerator", "restore", "off"]
+        self._rgb_idx = 0
         self._power_modes = ["eco", "balanced", "performance"]
-        self._power_cur = "balanced"
+        self._power_idx = 1
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
@@ -102,7 +158,7 @@ class BottomDeck(QWidget):
             screens = QGuiApplication.screens()
             bot = next((sc for sc in screens if "DSI-1" in sc.name()), None)
             if bot:
-                self.setGeometry(bot.geometry())
+                self.setGeometry(bot.availableGeometry())
                 self.showFullScreen()
             else:
                 self.resize(443, 386)
@@ -110,26 +166,26 @@ class BottomDeck(QWidget):
         else:
             self.showFullScreen()
 
-    def _run_ctl(self, *args):
+    def _run_ctl_sync(self, *args):
         subprocess.run(["/usr/bin/gemmaturbo-ctl", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         self.refresh()
 
     def _toggle_vulkan(self):
-        nxt = "off" if self._vulkan_on else "on"
-        self.btn_vulkan.setText("Adreno Vulkan: ...")
+        target = "off" if self._vulkan_on else "on"
+        self.btn_vulkan.setText(f"Adreno Vulkan: {'ON' if target == 'on' else 'OFF'}...")
         QApplication.processEvents()
-        self._run_ctl("vulkan", nxt)
+        self._run_ctl_sync("vulkan", target)
 
     def _cycle_rgb(self):
         self._rgb_idx = (self._rgb_idx + 1) % len(self._rgb_states)
-        self._run_ctl("rgb", self._rgb_states[self._rgb_idx])
+        self._run_ctl_sync("rgb", self._rgb_states[self._rgb_idx])
 
     def _cycle_power(self):
-        idx = self._power_modes.index(self._power_cur) if self._power_cur in self._power_modes else 1
-        nxt = self._power_modes[(idx + 1) % len(self._power_modes)]
+        self._power_idx = (self._power_idx + 1) % len(self._power_modes)
+        nxt = self._power_modes[self._power_idx]
         self.btn_perf.setText(f"Power: {nxt.title()}...")
         QApplication.processEvents()
-        self._run_ctl("power", nxt)
+        self._run_ctl_sync("power", nxt)
 
     def _launch_studio(self):
         subprocess.Popen(["/usr/bin/gemmaturbo-studio"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -140,32 +196,46 @@ class BottomDeck(QWidget):
             d = json.loads(r.stdout)
         except Exception:
             return
-        th, fan, bat, mem = d.get("thermals", {}), d.get("fan", {}), d.get("battery", {}), d.get("memory", {})
+        th = d.get("thermals", {})
+        fan = d.get("fan", {})
+        bat = d.get("battery", {})
+        mem = d.get("memory", {})
         mode = d.get("mode", "gaming")
+        pwr = str(d.get("power_profile", "balanced")).lower()
+        if pwr in self._power_modes:
+            self._power_idx = self._power_modes.index(pwr)
+
         self.m_cpu.setText(f"CPU {th.get('cpu_c', 0)}°C")
         self.m_gpu.setText(f"GPU {th.get('gpu_c', 0)}°C")
         self.m_fan.setText(f"FAN {fan.get('rpm', 0)} RPM")
         self.m_bat.setText(f"BAT {bat.get('capacity', 0)}% ({bat.get('watts', 0)}W)")
         self.m_ram.setText(f"RAM {mem.get('available_gb', 0)}G Free")
-        self.m_ip.setText(f"TS {d.get('tailscale_ip') or 'LAN'}")
+        ip = d.get("tailscale_ip") or "LAN"
+        self.m_ip.setText(f"TS {ip}")
 
         ol = "Ollama ON" if d.get("ollama_active") else "Ollama OFF"
-        self.lbl_status.setText(f"{mode.upper()} · {ol}")
+        self.lbl_status.setText(f"{mode.upper()} · {pwr.upper()} · {ol}")
 
         self._vulkan_on = bool(d.get("vulkan_enabled"))
         self.btn_vulkan.setText(f"Adreno Vulkan: {'ON' if self._vulkan_on else 'OFF'}")
         self.btn_vulkan.setObjectName("activeBtn" if self._vulkan_on else "")
-        self._power_cur = str(d.get("power_profile", "balanced")).lower()
-        self.btn_perf.setText(f"Power: {self._power_cur.title()}")
-        self.btn_rgb.setText(f"RGB: {d.get('rgb_state', 'restore').upper()}")
+        self.btn_perf.setText(f"Power: {pwr.title()}")
+        self.btn_perf.setObjectName("amberBtn" if pwr == "performance" else ("activeBtn" if pwr == "eco" else ""))
+        self.btn_rgb.setText(f"RGB: {d.get('rgb_state', 'off').upper()}")
 
         self.btn_work.setObjectName("activeBtn" if mode == "workstation" else "")
         self.btn_accel.setObjectName("amberBtn" if mode == "accelerator" else "")
         self.btn_game.setObjectName("activeBtn" if mode == "gaming" else "")
-        for b in (self.btn_work, self.btn_accel, self.btn_game, self.btn_vulkan):
-            b.style().unpolish(b); b.style().polish(b)
+        for b in (self.btn_work, self.btn_accel, self.btn_game, self.btn_vulkan, self.btn_perf):
+            b.style().unpolish(b)
+            b.style().polish(b)
 
-if __name__ == "__main__":
+
+def main():
     app = QApplication(sys.argv)
     win = BottomDeck(desktop_mode="--desktop" in sys.argv)
-    raise SystemExit(app.exec())
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

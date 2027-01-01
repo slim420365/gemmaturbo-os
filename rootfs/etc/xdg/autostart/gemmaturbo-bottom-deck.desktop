@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=GemmaTurbo Thor Bottom AI Deck
+Name=GemmaTurbo Bottom AI Deck
+Comment=Omnipresent Thor Bottom Screen AI Companion (DSI-1)
 Exec=/usr/bin/gemmaturbo-bottom-deck --desktop
-Icon=gemmaturbo-studio
 Terminal=false
-X-KDE-autostart-phase=2
-OnlyShowIn=KDE;
+StartupNotify=false
+X-KDE-autostart-after=panel

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+# GemmaTurbo OS v5.1.0 — AYN Thor Native Mode, Vulkan, Power & AI Stack Controller
 set -uo pipefail
+
 export PATH="/usr/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/gemmaturbo"
 OLLAMA_ENV="${CFG_DIR}/ollama.env"
@@ -10,18 +12,41 @@ LID_FILE="${RUN_DIR}/lid-guard-active"
 
 mkdir -p "$CFG_DIR"
 if [[ ! -f "$OLLAMA_ENV" ]]; then
-    cat > "$OLLAMA_ENV" << 'EENV'
+    cat > "$OLLAMA_ENV" << 'EOF'
 OLLAMA_HOST=0.0.0.0:11434
 OLLAMA_KEEP_ALIVE=5m
 OLLAMA_MAX_LOADED_MODELS=1
 OLLAMA_NUM_PARALLEL=2
 OLLAMA_FLASH_ATTENTION=1
 OLLAMA_VULKAN=0
-EENV
+EOF
 fi
 
-set_state() { printf '%s\n' "$2" > "$1" 2>/dev/null || true; }
-set_power() { sudo -n /usr/bin/armada-power profile "$1" >/dev/null 2>&1 || /usr/bin/armada-power profile "$1" >/dev/null 2>&1 || true; }
+set_state() {
+    local file="$1" val="$2"
+    if [[ -w "$(dirname "$file")" ]] || [[ -w "$file" ]]; then
+        printf '%s\n' "$val" > "$file" 2>/dev/null || true
+    fi
+}
+
+set_power_profile() {
+    local prof="$1"
+    sudo -n /usr/bin/armada-power profile "$prof" >/dev/null 2>&1 || /usr/bin/armada-power profile "$prof" >/dev/null 2>&1 || true
+}
+
+set_ollama_vulkan() {
+    local target="$1"
+    local tmp="${OLLAMA_ENV}.tmp.$$"
+    awk -v val="$target" '
+        BEGIN { found=0 }
+        /^OLLAMA_VULKAN=/ { print "OLLAMA_VULKAN=" val; found=1; next }
+        { print }
+        END { if (!found) print "OLLAMA_VULKAN=" val }
+    ' "$OLLAMA_ENV" > "$tmp" && mv -f "$tmp" "$OLLAMA_ENV"
+    if systemctl --user is-active --quiet ollama.service; then
+        systemctl --user restart ollama.service >/dev/null 2>&1 || true
+    fi
+}
 
 cmd="${1:-status}"
 shift || true
@@ -31,7 +56,8 @@ case "$cmd" in
         set_state "$MODE_FILE" "workstation"
         set_state "$LID_FILE" "0"
         set_state "$RGB_FILE" "ready"
-        set_power performance
+        set_power_profile performance
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
         systemctl --user start ollama.service gemma-studio.service
         echo "workstation"
         ;;
@@ -39,7 +65,8 @@ case "$cmd" in
         set_state "$MODE_FILE" "accelerator"
         set_state "$LID_FILE" "1"
         set_state "$RGB_FILE" "accelerator"
-        set_power performance
+        set_power_profile performance
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
         systemctl --user start ollama.service
         systemctl --user stop gemma-studio.service >/dev/null 2>&1 || true
         echo "accelerator"
@@ -49,27 +76,21 @@ case "$cmd" in
         set_state "$LID_FILE" "0"
         set_state "$RGB_FILE" "restore"
         systemctl --user stop gemma-studio.service ollama.service >/dev/null 2>&1 || true
-        set_power balanced
+        set_power_profile balanced
         echo "gaming"
         ;;
     power)
         prof="${1:-balanced}"
-        set_power "$prof"
+        set_power_profile "$prof"
         echo "power=$prof"
         ;;
     vulkan)
         val="${1:-status}"
         if [[ "$val" == "on" || "$val" == "1" ]]; then
-            grep -v '^OLLAMA_VULKAN=' "$OLLAMA_ENV" > "${OLLAMA_ENV}.tmp" 2>/dev/null || true
-            echo "OLLAMA_VULKAN=1" >> "${OLLAMA_ENV}.tmp"
-            mv -f "${OLLAMA_ENV}.tmp" "$OLLAMA_ENV"
-            systemctl --user is-active --quiet ollama.service && systemctl --user restart ollama.service >/dev/null 2>&1 || true
+            set_ollama_vulkan 1
             echo "vulkan=on"
         elif [[ "$val" == "off" || "$val" == "0" ]]; then
-            grep -v '^OLLAMA_VULKAN=' "$OLLAMA_ENV" > "${OLLAMA_ENV}.tmp" 2>/dev/null || true
-            echo "OLLAMA_VULKAN=0" >> "${OLLAMA_ENV}.tmp"
-            mv -f "${OLLAMA_ENV}.tmp" "$OLLAMA_ENV"
-            systemctl --user is-active --quiet ollama.service && systemctl --user restart ollama.service >/dev/null 2>&1 || true
+            set_ollama_vulkan 0
             echo "vulkan=off"
         else
             grep '^OLLAMA_VULKAN=' "$OLLAMA_ENV" || echo "OLLAMA_VULKAN=0"
@@ -82,7 +103,22 @@ case "$cmd" in
         val="${1:-0}"
         [[ "$val" == "on" || "$val" == "1" ]] && set_state "$LID_FILE" "1" || set_state "$LID_FILE" "0"
         ;;
+    bottom-deck)
+        if [[ -f "${XDG_RUNTIME_DIR:-/run/user/1000}/armada-bottom-env" ]]; then
+            systemctl --user stop armada-bottom-screen.service >/dev/null 2>&1 || true
+            exec /usr/bin/armada-run-bottom -- /usr/bin/gemmaturbo-bottom-deck
+        else
+            exec /usr/bin/gemmaturbo-bottom-deck --desktop
+        fi
+        ;;
+    setup-wizard)
+        exec /usr/bin/gemmaturbo-setup-wizard "$@"
+        ;;
     status)
         exec /usr/bin/gemmaturbo-hw telemetry
+        ;;
+    *)
+        echo "Usage: gemmaturbo-ctl {workstation|accelerator|gaming|power eco|balanced|performance|vulkan on|off|rgb <state>|lid-guard on|off|bottom-deck|setup-wizard|status}" >&2
+        exit 2
         ;;
 esac

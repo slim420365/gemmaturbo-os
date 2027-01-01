@@ -8,7 +8,6 @@ on:
       - "rootfs/**"
       - ".github/workflows/build-bootc.yml"
   schedule:
-    # Weekly rebuild to pick up upstream ghcr.io/armada-os/armada:beta updates
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
@@ -48,10 +47,10 @@ jobs:
           podman build \
             --platform linux/arm64 \
             --tag "${IMAGE_LOWER}:latest" \
-            --tag "${IMAGE_LOWER}:v5.0.1" \
+            --tag "${IMAGE_LOWER}:v5.1.0" \
             -f Containerfile .
 
       - name: Push to GHCR
         run: |
-          podman push "${{ env.IMAGE_LOWER }}:latest"
-          podman push "${{ env.IMAGE_LOWER }}:v5.0.1"
+          podman push "${IMAGE_LOWER}:latest"
+          podman push "${IMAGE_LOWER}:v5.1.0"
