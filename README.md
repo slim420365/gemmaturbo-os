@@ -1,8 +1,19 @@
-# GemmaTurbo OS v5.8.0 — AYN Thor Gaming + AI Max-Performance Edition
+# GemmaTurbo OS v6.4.3
 
-Purpose-built exclusively for the **AYN Thor (Snapdragon 8 Gen 2 / Adreno 740 / Dual OLED)** and synced with **Gemma Suite v12.12.0**.
+Independent, open-source **ARM64 Fedora 44 bootc** Linux operating system built for the **AYN Thor** (Qualcomm QCS8550 / Snapdragon 8 Gen 2, Adreno 740 Turnip GPU, dual OLED displays, WCN7850 Wi-Fi 7 + Bluetooth 5.3).
 
-## New in v5.8.0
-- **Out-of-the-Gate Gaming Performance**: Preserves & ensures full Adreno 740 Turnip Vulkan, Steam/Proton, FEX-Emu, `gamemode`, and `mangohud` stack; adds 4 GB shader cache, `DXVK_STATE_CACHE=1`, Kernel 7.2.6 native `PROTON_USE_NTSYNC=1`, `WINE_FULLSCREEN_FSR=1`, FEX multiblock JIT tuning, and SteamOS `vm.max_map_count=2147483642`.
-- **Maximized Wi-Fi 7 & Bluetooth 5.3 (Qualcomm WCN7850)**: Disables Wi-Fi power-save stutter (`wifi.powersave=2`), adds 16 MB TCP/UDP buffers + `BBR` + `tcp_fastopen=3`, tunes BlueZ (`FastConnectable`, `JustWorksRepairing` for dual-boot controllers, `MultiProfile` for simultaneous gamepad + headset, `Experimental` battery telemetry), and enables WirePlumber `LDAC`, `aptX HD`, `aptX`, `AAC`, and `SBC-XQ` audio codecs.
-- **AI Mode CPU / GPU / RAM Optimization (`gemmaturbo-ctl`)**: Targets Snapdragon 8 Gen 2 Prime + Performance cores (`OLLAMA_NUM_THREAD=6`), enables `Q8_0` KV-cache quantization + Flash Attention + Adreno 740 Vulkan device targeting (`GGML_VK_VISIBLE_DEVICES=0`) in Workstation/Accelerator modes, and reclaims 100% of RAM & GPU in Gaming mode.
+## Container Image (GHCR)
+
+    sudo bootc switch ghcr.io/slim420365/gemmaturbo-os:latest
+
+Pinned release tag: `ghcr.io/slim420365/gemmaturbo-os:v6.4.3`
+
+## What's Inside v6.4.3
+- **Independent Fedora 44 ARM64 bootc Base**: Atomic A/B image updates with automatic rollback safety.
+- **AYN Thor Early-Boot Initramfs**: Dynamically baked QCS8550 UFS (`ufs_qcom`), SM8550 clock/RPMH/PHY, Adreno `msm`, and dual OLED panel drivers.
+- **OpenABL v1.2 Boot Image Pipeline**: Single-gzip verified ARM64 Image + `qcs8550-ayn-thor.dtb` builder (`gemmaturbo-bootimg-update`) with automatic ESP space guard.
+- **Unified GemmaTurbo System Updater**: One-click OS (`bootc`), embedded **Gemma Studio v12.19.3**, Decky `GemmaTurbo Control`, Flatpak, Steam Client (`/usr/bin/steamos-update` shim), and **Auto-Audit Storage Hygiene**.
+- **Dual-Screen Handheld Experience**: Top OLED Gamescope/Plasma + Bottom OLED **GemmaTurbo Bottom Deck** control & AI companion.
+
+## Companion Suite
+Desktop & mesh tools live in [slim420365/gemma-suite](https://github.com/slim420365/gemma-suite) (`v12.19.3`).
