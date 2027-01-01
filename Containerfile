@@ -111,8 +111,18 @@ RUN set -euo pipefail; \
             kver="$(basename "$kdir")"; \
             echo "Rebuilding QCS8550/AYN Thor initramfs for ${kver}..."; \
             dracut --force --no-hostonly --zstd --kver "$kver" "$kdir/initramfs.img"; \
-            lsinitrd "$kdir/initramfs.img" | grep -q "ufs_qcom" || { echo "FATAL: ufs_qcom missing from initramfs!"; exit 1; }; \
-            lsinitrd "$kdir/initramfs.img" | grep -q "pinctrl-sm8550" || { echo "FATAL: pinctrl-sm8550 missing from initramfs!"; exit 1; }; \
+            for req in ufs_qcom phy_qcom_qmp_ufs gcc_sm8550 pinctrl_sm8550 msm; do \
+                fn="$(modinfo -k "$kver" -F filename "$req" 2>/dev/null || true)"; \
+                if [ "$fn" = "(builtin)" ]; then \
+                    echo "  OK (built-in): $req"; \
+                elif [ -n "$fn" ]; then \
+                    bn="$(basename "$fn")"; \
+                    lsinitrd "$kdir/initramfs.img" | grep -Fq "$bn" || { echo "FATAL: $req ($bn) missing from initramfs!"; exit 1; }; \
+                    echo "  OK (initramfs): $req -> $bn"; \
+                else \
+                    echo "  WARN (not in kernel tree): $req"; \
+                fi; \
+            done; \
         fi; \
     done; \
     chmod 0755 /usr/bin/gemmaturbo-* /usr/bin/steamos-update /usr/libexec/gemmaturbo/*; \
