@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GemmaTurbo OS v6.1.0 — AYN Thor Native Mode, Vulkan, Power & AI/Gaming Resource Controller
+# GemmaTurbo OS v6.1.1 — AYN Thor Native Mode, Vulkan, Power & AI/Gaming Resource Controller
 # Optimizes Snapdragon 8 Gen 2 (1+2+2+3 big.LITTLE), Adreno 740 Vulkan, and RAM per mode:
 #   - workstation : 6 P/Prime CPU threads, Q8_0 KV-cache, Flash Attention, Adreno Vulkan ready, performance governor
 #   - accelerator : Headless mesh compute (stops Studio QtWebEngine to free ~350MB RAM, 4 parallel slots, 30m keep-alive)

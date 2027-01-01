@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AYN Thor (QCS8550/SM8550) native hardware telemetry & control utility for GemmaTurbo OS v6.1.0.
+AYN Thor (QCS8550/SM8550) native hardware telemetry & control utility for GemmaTurbo OS v6.1.1.
 Grounded in verified sysfs paths from live AYN Thor hardware:
   - Top OLED (DSI-2):    /sys/class/backlight/ae96000.dsi.0 (max_brightness = 4096)
   - Bottom OLED (DSI-1): /sys/class/backlight/ae94000.dsi.0 (max_brightness = 255)

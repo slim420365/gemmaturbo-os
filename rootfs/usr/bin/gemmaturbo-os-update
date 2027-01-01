@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GemmaTurbo OS v6.1.0 — All-in-One CLI System Updater
+# GemmaTurbo OS v6.1.1 — All-in-One CLI System Updater
 set -euo pipefail
 BOOTC_IMAGE="ghcr.io/slim420365/gemmaturbo-os:latest"
 APPLY_FLAG=""

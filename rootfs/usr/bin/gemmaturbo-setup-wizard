@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS v6.1.0 — Full First-Boot & Upgrade Setup Wizard (PySide6 Qt6).
+GemmaTurbo OS v6.1.1 — Full First-Boot & Upgrade Setup Wizard (PySide6 Qt6).
 Runs automatically on first boot for fresh installs AND upgrades,
 acknowledging already-completed steps while configuring anything remaining:
 1. Custom Linux username (auto-lowercased), display name, ANY password (uppercase,
@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QMessageBox, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 )
 
-OS_VER = Path("/usr/lib/gemmaturbo/version").read_text(encoding="utf-8").strip() if Path("/usr/lib/gemmaturbo/version").exists() else "6.1.0"
+OS_VER = Path("/usr/lib/gemmaturbo/version").read_text(encoding="utf-8").strip() if Path("/usr/lib/gemmaturbo/version").exists() else "6.1.1"
 CFG_DIR = Path.home() / ".config/gemmaturbo"
 MARKER = CFG_DIR / f"setup-complete-v{OS_VER}.json"
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS v6.1.0 — Omnipresent Thor Bottom AI Deck (DSI-1, 443x386).
+GemmaTurbo OS v6.1.1 — Omnipresent Thor Bottom AI Deck (DSI-1, 443x386).
 Starts automatically at boot in BOTH Steam Game Mode (via gemmaturbo-run-bottom)
 and Plasma Desktop Mode (via /etc/xdg/autostart), whether or not Gemma Studio is open.
 - Zero-clipping 443x386 layout: every widget uses compact margins and minimumWidth(0).
