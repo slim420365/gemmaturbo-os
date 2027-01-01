@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       base_image:
-        description: "Optional ARM64 bootc base image (default: quay.io/fedora/fedora-bootc:42)"
+        description: "Optional ARM64 bootc base image (default: quay.io/fedora/fedora-bootc:44)"
         required: false
         default: ""
       thor_kernel_repo:
@@ -47,7 +47,7 @@ jobs:
       os_version: ${{ steps.ver.outputs.os_version }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Resolve OS version from single-source suite-versions.json
         id: ver
@@ -126,7 +126,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Free disk space on ARM64 runner
         run: |
@@ -145,7 +145,7 @@ jobs:
       - name: Build GemmaTurbo OS ARM64 bootc image
         env:
           OS_VER: ${{ needs.preflight-gates.outputs.os_version }}
-          BASE_IMAGE: ${{ inputs.base_image || vars.BASE_IMAGE || 'quay.io/fedora/fedora-bootc:42' }}
+          BASE_IMAGE: ${{ inputs.base_image || vars.BASE_IMAGE || 'quay.io/fedora/fedora-bootc:44' }}
           THOR_KERNEL_REPO: ${{ inputs.thor_kernel_repo || vars.THOR_KERNEL_REPO || '' }}
           THOR_KERNEL_PKG: ${{ inputs.thor_kernel_pkg || vars.THOR_KERNEL_PKG || 'kernel-sm8550-thor' }}
           THOR_DTB_URL: ${{ inputs.thor_dtb_url || vars.THOR_DTB_URL || '' }}
