@@ -9,9 +9,15 @@ LABEL org.opencontainers.image.title="GemmaTurbo OS (AYN Thor)" \
 
 # 1. Install Ollama ARM64 directly into /usr/bin/ollama
 RUN set -euo pipefail; \
-    curl -fsSL "https://ollama.com/download/ollama-linux-arm64.tgz" -o /tmp/ollama-arm64.tgz; \
-    tar -xzf /tmp/ollama-arm64.tgz -C /usr; \
-    rm -f /tmp/ollama-arm64.tgz; \
+    if curl -fsSL "https://ollama.com/download/ollama-linux-arm64.tar.zst" -o /tmp/ollama-arm64.tar.zst; then \
+        command -v zstd >/dev/null 2>&1 || dnf install -y zstd; \
+        tar --zstd -xf /tmp/ollama-arm64.tar.zst -C /usr; \
+        rm -f /tmp/ollama-arm64.tar.zst; \
+    else \
+        curl -fsSL "https://ollama.com/download/ollama-linux-arm64.tgz" -o /tmp/ollama-arm64.tgz; \
+        tar -xzf /tmp/ollama-arm64.tgz -C /usr; \
+        rm -f /tmp/ollama-arm64.tgz; \
+    fi; \
     chmod 0755 /usr/bin/ollama
 
 # 2. Copy all GemmaTurbo OS native binaries, services, sudoers, themes, movies, Decky plugin, and Gemma Studio v12.5.0
