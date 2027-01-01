@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — Arctic Violet */
+:root {
+  --gt-l-bg: #f5f3ff;
+  --gt-l-surface: #faf9ff;
+  --gt-l-card: #ede9fe;
+  --gt-l-border: rgba(124,58,237,0.18);
+  --gt-l-text: #2e1065;
+  --gt-l-muted: #6d28d9;
+  --gt-l-accent: #7c3aed;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #9333ea 0.0%, #0284c7 33.3%, #db2777 66.7%, #9333ea 100%);
+  --gt-l-pulse-glow: rgba(147, 51, 234, 0.45);
+
+  --gt-d-bg: #0b0915;
+  --gt-d-surface: #141026;
+  --gt-d-card: #1f193a;
+  --gt-d-border: rgba(168,85,247,0.26);
+  --gt-d-text: #f0ebff;
+  --gt-d-muted: #a598cc;
+  --gt-d-accent: #a855f7;
+  --gt-d-accent-fg: #ffffff;
+  --gt-d-pulse-grad: linear-gradient(90deg, #a855f7 0.0%, #38bdf8 33.3%, #ec4899 66.7%, #a855f7 100%);
+  --gt-d-pulse-glow: rgba(168, 85, 247, 0.55);
+}

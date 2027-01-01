@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""GemmaTurbo OS v6.3.0 — 100% Open-Source AYN Thor (QCS8550 / Adreno 740) Power Profile Utility.
-
-Verified against live AYN Thor sysfs:
-  - CPU policies: policy0 (0-2), policy3 (3-6), policy7 (7) via qcom-cpufreq-hw
-    available governors: conservative, ondemand, userspace, performance, schedutil
-  - Adreno 740 GPU devfreq: /sys/class/devfreq/3d00000.gpu
-    available governors: userspace, performance, simple_ondemand
-"""
+"""GemmaTurbo OS v6.4.2 — Two-Way AYN Thor Power Profile Utility (KDE powerprofilesctl + QCS8550)."""
 import subprocess
 import sys
 from pathlib import Path
@@ -21,10 +14,7 @@ PROFILE_MAP = {
 
 
 def get_profile() -> str:
-    if STATE_FILE.exists():
-        val = STATE_FILE.read_text(encoding="utf-8", errors="ignore").strip().lower()
-        if val in PROFILE_MAP:
-            return val
+    # Query powerprofilesctl FIRST so changes made in KDE's top-screen Power & Battery slider sync live
     try:
         r = subprocess.run(["powerprofilesctl", "get"], capture_output=True, text=True, timeout=2, check=False)
         out = r.stdout.strip().lower()
@@ -34,6 +24,10 @@ def get_profile() -> str:
             return out
     except OSError:
         pass
+    if STATE_FILE.exists():
+        val = STATE_FILE.read_text(encoding="utf-8", errors="ignore").strip().lower()
+        if val in PROFILE_MAP:
+            return val
     return "balanced"
 
 
@@ -51,6 +45,7 @@ def set_profile(name: str) -> int:
     except OSError:
         pass
 
+    # Sync KDE Plasma Power & Battery slider via power-profiles-daemon
     try:
         subprocess.run(["powerprofilesctl", "set", cfg["ppd"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False)
     except OSError:

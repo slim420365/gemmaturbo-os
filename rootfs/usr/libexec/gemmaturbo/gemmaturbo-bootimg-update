@@ -1,0 +1,106 @@
+    #!/usr/bin/env bash
+    # GemmaTurbo OS v6.4.2 — Independent AYN Thor Qualcomm ABL /boot/efi/KERNEL Updater.
+    # Targets qcs8550-ayn-thor.dtb only, using verified ABL header-v0 geometry.
+    set -euo pipefail
+
+    ESP="${ESP:-/boot/efi}"
+    BOOTROOT="${BOOTROOT:-/boot}"
+    MKBOOTIMG="${MKBOOTIMG:-/usr/libexec/gemmaturbo/mkbootimg.py}"
+    KERNEL_OUT="${ESP}/KERNEL"
+    STAMP="${ESP}/.gemmaturbo-bootimg.id"
+    CMDLINE_MAX=512
+    BOOTIMG_ARGS=(
+        --base 0x10000000 --pagesize 2048
+        --kernel_offset 0x00008000 --ramdisk_offset 0x06000000
+        --tags_offset 0x00000100 --header_version 0 --os_version 12.0.0
+    )
+
+    exec 9>/run/gemmaturbo-bootimg.lock
+    flock -w 30 9 || { echo "gemmaturbo-bootimg-update: lock timeout" >&2; exit 1; }
+
+    findmnt -rn "${ESP}" >/dev/null 2>&1 || {
+        echo "gemmaturbo-bootimg-update: ${ESP} is not mounted; refusing to write /KERNEL" >&2
+        exit 1
+    }
+
+    rm -f "${ESP}/.KERNEL.new" || true
+
+    # Highest-version BLS entry = next-boot deployment in ostree
+    entry=""
+    best_v=-1
+    for f in "${BOOTROOT}"/loader/entries/*.conf; do
+        [ -f "$f" ] || continue
+        v="$(sed -n 's/^version //p' "$f" | head -1)"
+        v="${v:-0}"
+        if [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt "$best_v" ]; then
+            best_v="$v"
+            entry="$f"
+        fi
+    done
+    [ -n "${entry}" ] || { echo "gemmaturbo-bootimg-update: no BLS entry found" >&2; exit 1; }
+
+    linux="$(sed -n 's/^linux //p' "${entry}" | head -1)"
+    initrd="$(sed -n 's/^initrd //p' "${entry}" | head -1)"
+    fdtdir="$(sed -n 's/^fdtdir //p' "${entry}" | head -1)"
+    options="$(sed -n 's/^options //p' "${entry}" | head -1)"
+
+    kpath="${BOOTROOT}${linux#/boot}"
+    ipath="${BOOTROOT}${initrd#/boot}"
+
+    # Locate qcs8550-ayn-thor.dtb in deployment fdtdir, /boot/dtb, or /boot/efi/dtbs
+    dtb=""
+    for cand in         "${BOOTROOT}${fdtdir#/boot}/qcom/qcs8550-ayn-thor.dtb"         "${kpath%/*}/dtb/qcom/qcs8550-ayn-thor.dtb"         "/boot/dtb/qcom/qcs8550-ayn-thor.dtb"         "${ESP}/dtbs/qcom/qcs8550-ayn-thor.dtb"; do
+        if [ -f "$cand" ]; then
+            dtb="$cand"
+            break
+        fi
+    done
+    [ -n "${dtb}" ] || { echo "gemmaturbo-bootimg-update: missing qcs8550-ayn-thor.dtb" >&2; exit 1; }
+
+    # Assemble cmdline with ostree= FIRST so it can never be truncated
+    ostree_arg=""
+    rest=""
+    rflags=""
+    set -f
+    for t in ${options}; do
+        case "${t}" in
+            console=ttyS0) continue ;;
+            ostree=*) ostree_arg="${t}" ;;
+            rootflags=*) rflags="${rflags:+${rflags},}${t#rootflags=}" ;;
+            *) rest="${rest} ${t}" ;;
+        esac
+    done
+    set +f
+    [ -n "${ostree_arg}" ] || { echo "gemmaturbo-bootimg-update: missing ostree= karg" >&2; exit 1; }
+    rflags="${rflags//,space_cache=v2/}"
+    [ -n "${rflags}" ] && rest="${rest} rootflags=${rflags}"
+    cmdline="${ostree_arg}${rest}"
+
+    if [ "${#cmdline}" -gt "${CMDLINE_MAX}" ]; then
+        echo "gemmaturbo-bootimg-update: cmdline ${#cmdline}B exceeds ${CMDLINE_MAX}B ABL limit" >&2
+        exit 1
+    fi
+
+    id="$({ printf '%s
+%s
+%s
+' "${linux}" "${initrd}" "${cmdline}"; sha256sum "${kpath}" "${ipath}" "${dtb}"; } | sha256sum | cut -d' ' -f1)"
+    if [ -f "${KERNEL_OUT}" ] && [ "$(cat "${STAMP}" 2>/dev/null || true)" = "${id}" ]; then
+        echo "gemmaturbo-bootimg-update: /KERNEL already current (${linux##*/})"
+        exit 0
+    fi
+
+    work="$(mktemp -d)"
+    trap 'rm -rf "${work}"' EXIT
+
+    gzip -c "${kpath}" > "${work}/kernel.gz"
+    cat "${dtb}" >> "${work}/kernel.gz"
+
+    python3 "${MKBOOTIMG}"         --kernel "${work}/kernel.gz" --ramdisk "${ipath}"         "${BOOTIMG_ARGS[@]}" --os_patch_level "$(date '+%Y-%m')"         --cmdline "${cmdline}"         -o "${work}/KERNEL"
+
+    cp -f "${work}/KERNEL" "${ESP}/.KERNEL.new"
+    sync "${ESP}/.KERNEL.new"
+    mv -f "${ESP}/.KERNEL.new" "${KERNEL_OUT}"
+    printf '%s' "${id}" > "${STAMP}"
+    sync
+    echo "gemmaturbo-bootimg-update: atomically wrote ${KERNEL_OUT} for ${linux##*/} (DTB: ${dtb})"

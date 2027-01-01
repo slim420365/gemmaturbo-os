@@ -223,3 +223,18 @@ except Exception:
 PYEOF
     chown -R "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.gemma-bench" || true
 fi
+
+# 8. Deduplicate Gemma Studio & hide standalone Gemma Studio Updater on GemmaTurbo OS
+#    (Standalone Gemma Studio desktop ZIPs keep their own Gemma Studio Updater untouched)
+rm -f "${HOME_DIR}/.local/share/applications/gemma-studio.desktop"           "${HOME_DIR}/.local/share/applications/gemma-studio-standalone.desktop"           "${HOME_DIR}/.local/share/applications/gemma-studio-updater.desktop"           "${HOME_DIR}/.local/share/applications/Gemma-Studio-Updater.desktop"           "${DESKTOP_DIR}/Gemma-Studio-Updater.desktop"           "${HOME_DIR}/.local/share/applications"/*[Aa]rmada*.desktop           "${DESKTOP_DIR}"/*[Aa]rmada*.desktop           "${HOME_DIR}/.config/autostart"/*[Aa]rmada*.desktop 2>/dev/null || true
+rm -rf "${HB}/plugins"/*[Aa]rmada* 2>/dev/null || true
+
+# 9. Ensure user ~/.config/kwinrulesrc includes the Bottom Screen taskbar-hide rule
+#    (prevents an existing user kwinrulesrc from shadowing /etc/xdg/kwinrulesrc)
+if [[ -f /etc/xdg/kwinrulesrc ]]; then
+    USER_KWIN="${HOME_DIR}/.config/kwinrulesrc"
+    if [[ ! -f "$USER_KWIN" ]] || ! grep -q "gemmaturbo-bottom-deck" "$USER_KWIN" 2>/dev/null; then
+        cp -f /etc/xdg/kwinrulesrc "$USER_KWIN"
+        chown "${USER_NAME}:${USER_NAME}" "$USER_KWIN" 2>/dev/null || true
+    fi
+fi

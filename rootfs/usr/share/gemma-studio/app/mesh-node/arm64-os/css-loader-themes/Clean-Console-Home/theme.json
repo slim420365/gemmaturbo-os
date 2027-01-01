@@ -1,0 +1,78 @@
+{
+  "name": "Clean Console Home",
+  "author": "GemmaTurbo OS",
+  "version": "1.5.0",
+  "manifest_version": 5,
+  "inject": {
+    "home_base.css": [
+      "bigpicture"
+    ]
+  },
+  "patches": {
+    "Carousel Position": {
+      "type": "dropdown",
+      "default": "Bottom Flush",
+      "values": {
+        "Bottom Flush": {
+          "pos_bottom.css": [
+            "bigpicture"
+          ]
+        },
+        "Centered": {
+          "pos_center.css": [
+            "bigpicture"
+          ]
+        }
+      }
+    },
+    "Game Titles": {
+      "type": "dropdown",
+      "default": "Hidden (Flush Art)",
+      "values": {
+        "Hidden (Flush Art)": {
+          "titles_hidden.css": [
+            "bigpicture"
+          ]
+        },
+        "Show Below Tile": {
+          "title_below.css": [
+            "bigpicture"
+          ]
+        }
+      }
+    },
+    "Backdrop Style": {
+      "type": "dropdown",
+      "default": "Blurred Dimmed Art",
+      "values": {
+        "Blurred Dimmed Art": {
+          "backdrop_blur.css": [
+            "bigpicture"
+          ]
+        },
+        "Clear Dimmed Art": {
+          "backdrop_clear.css": [
+            "bigpicture"
+          ]
+        },
+        "Matte Solid": {
+          "backdrop_matte.css": [
+            "bigpicture"
+          ]
+        }
+      }
+    },
+    "Hide Home Clutter": {
+      "type": "checkbox",
+      "default": "Yes",
+      "values": {
+        "Yes": {
+          "hide_clutter.css": [
+            "bigpicture"
+          ]
+        },
+        "No": {}
+      }
+    }
+  }
+}

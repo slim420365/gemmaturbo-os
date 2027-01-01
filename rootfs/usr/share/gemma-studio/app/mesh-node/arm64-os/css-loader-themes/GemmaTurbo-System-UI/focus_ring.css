@@ -1,0 +1,9 @@
+/* GemmaTurbo System UI v1.5.1 — Pulsing Focus Ring */
+@keyframes gtFocusPulse {
+  0%, 100% { box-shadow: 0 0 0 2px var(--gt-accent), 0 0 10px var(--gt-pulse-glow); }
+  50%      { box-shadow: 0 0 0 3px var(--gt-accent), 0 0 20px var(--gt-pulse-glow); }
+}
+[class~='_1wPplsegQqCoe06wXPhzKT'] {
+  outline-color: var(--gt-accent) !important;
+  animation: gtFocusPulse 2.2s ease-in-out infinite !important;
+}

@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — Matcha Zen */
+:root {
+  --gt-l-bg: #eef2ea;
+  --gt-l-surface: #f7faf4;
+  --gt-l-card: #e3e9dc;
+  --gt-l-border: rgba(45,74,45,0.18);
+  --gt-l-text: #1f3021;
+  --gt-l-muted: #4f6852;
+  --gt-l-accent: #4d7c0f;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #4d7c0f 0.0%, #059669 33.3%, #ca8a04 66.7%, #4d7c0f 100%);
+  --gt-l-pulse-glow: rgba(77, 124, 15, 0.40);
+
+  --gt-d-bg: #0e150f;
+  --gt-d-surface: #162118;
+  --gt-d-card: #1f2e22;
+  --gt-d-border: rgba(132,204,22,0.22);
+  --gt-d-text: #ecf4e8;
+  --gt-d-muted: #9bb59c;
+  --gt-d-accent: #84cc16;
+  --gt-d-accent-fg: #0e150f;
+  --gt-d-pulse-grad: linear-gradient(90deg, #84cc16 0.0%, #10b981 33.3%, #eab308 66.7%, #84cc16 100%);
+  --gt-d-pulse-glow: rgba(132, 204, 22, 0.50);
+}

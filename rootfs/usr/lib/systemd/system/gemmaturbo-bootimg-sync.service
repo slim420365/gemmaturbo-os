@@ -1,0 +1,11 @@
+[Unit]
+Description=GemmaTurbo OS AYN Thor ABL /boot/efi/KERNEL Sync
+After=local-fs.target boot-efi.mount
+ConditionPathExists=/boot/efi/KERNEL
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/gemmaturbo/gemmaturbo-bootimg-update
+
+[Install]
+WantedBy=multi-user.target

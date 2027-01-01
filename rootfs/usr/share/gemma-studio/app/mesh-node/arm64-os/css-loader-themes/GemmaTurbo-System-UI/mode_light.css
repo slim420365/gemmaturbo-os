@@ -1,0 +1,13 @@
+/* GemmaTurbo System UI v1.5.1 — Light Mode */
+:root {
+  --gt-bg: var(--gt-l-bg);
+  --gt-surface: var(--gt-l-surface);
+  --gt-card: var(--gt-l-card);
+  --gt-border: var(--gt-l-border);
+  --gt-text: var(--gt-l-text);
+  --gt-muted: var(--gt-l-muted);
+  --gt-accent: var(--gt-l-accent);
+  --gt-accent-fg: var(--gt-l-accent-fg);
+  --gt-pulse-grad: var(--gt-l-pulse-grad);
+  --gt-pulse-glow: var(--gt-l-pulse-glow);
+}

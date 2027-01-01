@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GemmaTurbo Bottom AI Deck
+Exec=/usr/bin/gemmaturbo-bottom-deck
+Icon=gemmaturbo-studio
+NoDisplay=true
+StartupWMClass=gemmaturbo-bottom-deck
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management

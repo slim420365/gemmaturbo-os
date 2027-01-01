@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — Parchment Ink */
+:root {
+  --gt-l-bg: #f5efe2;
+  --gt-l-surface: #fcf9f2;
+  --gt-l-card: #e8dfd0;
+  --gt-l-border: rgba(62,47,30,0.18);
+  --gt-l-text: #2c2216;
+  --gt-l-muted: #6c5942;
+  --gt-l-accent: #9a3412;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #9f1239 0.0%, #b45309 33.3%, #78350f 66.7%, #9f1239 100%);
+  --gt-l-pulse-glow: rgba(159, 18, 57, 0.40);
+
+  --gt-d-bg: #17120d;
+  --gt-d-surface: #221a13;
+  --gt-d-card: #2e241b;
+  --gt-d-border: rgba(217,119,6,0.24);
+  --gt-d-text: #f5eee0;
+  --gt-d-muted: #bca98f;
+  --gt-d-accent: #f59e0b;
+  --gt-d-accent-fg: #17120d;
+  --gt-d-pulse-grad: linear-gradient(90deg, #f43f5e 0.0%, #f59e0b 33.3%, #d97706 66.7%, #f43f5e 100%);
+  --gt-d-pulse-glow: rgba(245, 158, 11, 0.50);
+}

@@ -150,13 +150,14 @@
     );
   }
 
-  if (window.DeckyPluginLoader && window.DeckyPluginLoader.definePlugin) {
-    window.DeckyPluginLoader.definePlugin(() => ({
+  return function () {
+    return {
       name: "GemmaTurbo Control",
       title: R.createElement("div", null, "GemmaTurbo Control"),
-      content: R.createElement(Content),
+      titleView: R.createElement("div", null, "GemmaTurbo Control"),
+      content: R.createElement(Content, null),
       icon: R.createElement("span", {style:{fontWeight:700}}, "⚡"),
-      onDismount() {}
-    }));
-  }
+      onDismount: function () {}
+    };
+  };
 })();

@@ -40,7 +40,7 @@ QPushButton#reboot { background:#059669; color:#ECFDF5; border:1px solid #34D399
 
 def get_os_version() -> str:
     p = Path("/usr/lib/gemmaturbo/version")
-    return p.read_text(encoding="utf-8").strip() if p.exists() else "6.3.0"
+    return p.read_text(encoding="utf-8").strip() if p.exists() else "6.4.2"
 
 
 def _probe_peer_health(ip: str) -> str:
@@ -91,7 +91,7 @@ class UpdateWorker(QThread):
     def run(self):
         reboot_needed = False
         all_ok = True
-        steps = [k for k in ("bootc", "sync", "flatpak", "mesh", "models") if self.opts.get(k)]
+        steps = [k for k in ("bootc", "sync", "flatpak", "steam", "mesh", "models") if self.opts.get(k)]
         total = max(len(steps), 1)
         for idx, step in enumerate(steps, 1):
             if step == "bootc":
@@ -120,6 +120,11 @@ class UpdateWorker(QThread):
                 self.log.emit("Reloaded Decky Loader, Gemma Studio & Bottom AI Deck services.")
             elif step == "flatpak":
                 self._stream("3. Flatpak Apps & Runtimes", ["flatpak", "update", "-y", "--noninteractive"])
+            elif step == "steam":
+                self.log.emit("\n=== 4. Steam Client & Embedded Gemma Studio Refresh ===")
+                if Path("/usr/bin/steam").exists():
+                    self._stream("Checking Steam Client Updates", ["bash", "-lc", "pgrep -x steam >/dev/null && echo 'Steam is running — client updates apply automatically in Game Mode.' || echo 'Steam client ready (auto-updates on next Game Mode launch).'"])
+                self.log.emit("Embedded Gemma Studio is atomically updated with GemmaTurbo OS bootc images.")
             elif step == "mesh":
                 self.log.emit("\n=== 4. Gemma Suite Release & Tailscale Mesh Nodes ===")
                 ver_now = get_os_version()
@@ -187,11 +192,12 @@ class UpdaterWindow(QWidget):
         self.chk_bootc = QCheckBox("GemmaTurbo OS System Image (bootc upgrade / auto-switch)")
         self.chk_sync = QCheckBox("Decky Plugins (CSS Loader & Animation Changer), Themes & Boot/Suspend Movies")
         self.chk_flatpak = QCheckBox("Flatpak Apps & Runtimes")
+        self.chk_steam = QCheckBox("Steam Client & Embedded Gemma Studio Check")
         self.chk_mesh = QCheckBox("Check Gemma Suite Releases & Probe Tailscale Mesh Nodes")
         self.chk_models = QCheckBox("Refresh Installed Local Ollama Gemma Models (slower)")
-        for cb in (self.chk_bootc, self.chk_sync, self.chk_flatpak, self.chk_mesh):
+        for cb in (self.chk_bootc, self.chk_sync, self.chk_flatpak, self.chk_steam, self.chk_mesh):
             cb.setChecked(True)
-        for cb in (self.chk_bootc, self.chk_sync, self.chk_flatpak, self.chk_mesh, self.chk_models):
+        for cb in (self.chk_bootc, self.chk_sync, self.chk_flatpak, self.chk_steam, self.chk_mesh, self.chk_models):
             cl.addWidget(cb)
         root.addWidget(card)
         self.bar = QProgressBar()
@@ -224,6 +230,7 @@ class UpdaterWindow(QWidget):
             "bootc": self.chk_bootc.isChecked(),
             "sync": self.chk_sync.isChecked(),
             "flatpak": self.chk_flatpak.isChecked(),
+            "steam": self.chk_steam.isChecked(),
             "mesh": self.chk_mesh.isChecked(),
             "models": self.chk_models.isChecked(),
         })

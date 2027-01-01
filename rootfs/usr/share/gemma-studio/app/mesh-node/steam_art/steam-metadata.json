@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0",
+  "suite_version": "11.1.0",
+  "bench_version": "4.3.4",
+  "gemmaturbo_os_version": "4.3.4",
+  "grid_dimensions": {
+    "poster": "600x900",
+    "capsule": "920x430",
+    "hero": "1920x620",
+    "logo": "640x240",
+    "icon": "256x256"
+  },
+  "apps": [
+    {
+      "slug": "gemma-studio",
+      "app_id": "io.gemmasuite.studio",
+      "title": "Gemma Studio",
+      "subtitle": "LOCAL & MESH AI WORKSTATION",
+      "summary": "Local-first AI workstation, LAN mesh orchestrator, and touch-ready kiosk with 18 unified themes.",
+      "description": "Gemma Studio unifies local LLM chat, multi-node LAN mesh pooling, cloud second-opinion routing, and a frameless touch kiosk mode for desktops and gaming handhelds.",
+      "aliases": [
+        "gemma studio",
+        "gemma-studio",
+        "gemmastudio"
+      ],
+      "category": "Utility;Development;",
+      "tags": [
+        "AI",
+        "LLM",
+        "Local",
+        "Mesh",
+        "Workstation",
+        "Kiosk"
+      ],
+      "developer": "Gemma Suite",
+      "publisher": "Gemma Suite",
+      "version": "11.1.0",
+      "assets": {
+        "poster": "poster.png",
+        "capsule": "capsule.png",
+        "hero": "hero.png",
+        "logo": "logo.png",
+        "icon": "icon.png"
+      }
+    },
+    {
+      "slug": "gemma-studio-updater",
+      "app_id": "io.gemmasuite.updater",
+      "title": "Gemma Studio Updater",
+      "subtitle": "ONE-TAP SUITE & OS UPDATER",
+      "summary": "Atomic one-tap updater for Gemma Studio, node overlays, drivers, and system packages with rollback.",
+      "description": "Keeps Gemma Studio, mesh-node overlays, graphics drivers, and layered OS packages aligned with SHA-256 verification and automatic pre-update snapshots.",
+      "aliases": [
+        "gemma studio updater",
+        "gemma-studio-updater",
+        "gemma updater",
+        "gemma: update"
+      ],
+      "category": "System;Utility;",
+      "tags": [
+        "Updater",
+        "Maintenance",
+        "Rollback",
+        "SHA-256"
+      ],
+      "developer": "Gemma Suite",
+      "publisher": "Gemma Suite",
+      "version": "11.1.0",
+      "assets": {
+        "poster": "poster.png",
+        "capsule": "capsule.png",
+        "hero": "hero.png",
+        "logo": "logo.png",
+        "icon": "icon.png"
+      }
+    },
+    {
+      "slug": "gemma-bench",
+      "app_id": "io.gemmasuite.bench",
+      "title": "Gemma Bench",
+      "subtitle": "HARDWARE & AI DIAGNOSTICS",
+      "summary": "Standalone portable diagnostics, hardware stress checks, and local AI repair assistant.",
+      "description": "Gemma Bench provides fast hardware triage, fault lookup, thermal monitoring, and portable AI-assisted repair workflows on Linux, desktop, and mobile browsers.",
+      "aliases": [
+        "gemma bench",
+        "gemma-bench",
+        "gemmabench"
+      ],
+      "category": "System;Development;",
+      "tags": [
+        "Diagnostics",
+        "Benchmark",
+        "Hardware",
+        "Repair"
+      ],
+      "developer": "Gemma Suite",
+      "publisher": "Gemma Suite",
+      "version": "5.0.0",
+      "assets": {
+        "poster": "poster.png",
+        "capsule": "capsule.png",
+        "hero": "hero.png",
+        "logo": "logo.png",
+        "icon": "icon.png"
+      }
+    },
+    {
+      "slug": "gemmaturbo-os",
+      "app_id": "io.gemmasuite.turboos",
+      "title": "GemmaTurbo OS",
+      "subtitle": "GAME & AI APPLIANCE MODE",
+      "summary": "Dual-purpose Game & AI appliance overlay with thermal fan profiles, power tuning, and boot picker.",
+      "description": "GemmaTurbo OS pairs streamlined console gaming with low-latency local AI node operation, unified theme sync, Whisper/Smart/Max Cool fan control, and Eco/Balanced/Turbo power profiles.",
+      "aliases": [
+        "gemmaturbo os",
+        "gemmaturbo-os",
+        "gemma turbo os",
+        "gemmaturbo"
+      ],
+      "category": "System;Game;",
+      "tags": [
+        "Handheld",
+        "Node OS",
+        "Gaming",
+        "AI Appliance"
+      ],
+      "developer": "Gemma Suite",
+      "publisher": "Gemma Suite",
+      "version": "4.3.4",
+      "assets": {
+        "poster": "poster.png",
+        "capsule": "capsule.png",
+        "hero": "hero.png",
+        "logo": "logo.png",
+        "icon": "icon.png"
+      }
+    }
+  ]
+}

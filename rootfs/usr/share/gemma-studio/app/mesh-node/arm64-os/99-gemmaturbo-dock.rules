@@ -1,0 +1,3 @@
+# GemmaTurbo OS v4.2.0 — Zero-Touch USB-C "Dock & Pool" Trigger
+# Detects USB-C NCM gadget link (usb0/ncm0) and invokes thor-usb-dock-handler.sh
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="usb0|ncm0", TAG+="systemd", RUN+="/bin/sh -c '/var/home/thor/.local/share/gemma-node/arm64-os/thor-usb-dock-handler.sh dock &'"

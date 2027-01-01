@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — OLED Pure Black */
+:root {
+  --gt-l-bg: #f8fafc;
+  --gt-l-surface: #ffffff;
+  --gt-l-card: #e2e8f0;
+  --gt-l-border: rgba(15,23,42,0.14);
+  --gt-l-text: #020617;
+  --gt-l-muted: #475569;
+  --gt-l-accent: #0284c7;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #0284c7 0.0%, #7c3aed 33.3%, #06b6d4 66.7%, #0284c7 100%);
+  --gt-l-pulse-glow: rgba(2, 132, 199, 0.45);
+
+  --gt-d-bg: #000000;
+  --gt-d-surface: #05070a;
+  --gt-d-card: #0d1117;
+  --gt-d-border: rgba(56,189,248,0.18);
+  --gt-d-text: #f8fafc;
+  --gt-d-muted: #94a3b8;
+  --gt-d-accent: #00e5ff;
+  --gt-d-accent-fg: #020617;
+  --gt-d-pulse-grad: linear-gradient(90deg, #00f5ff 0.0%, #8b5cf6 33.3%, #38bdf8 66.7%, #00f5ff 100%);
+  --gt-d-pulse-glow: rgba(0, 245, 255, 0.55);
+}
