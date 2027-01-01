@@ -1,8 +1,9 @@
 {
-  "suite_version": "12.19.2",
-  "studio_version": "12.19.2",
-  "bench_version": "5.14.2",
+  "suite": "12.19.2",
+  "studio": "12.19.2",
+  "bench": "5.14.2",
   "os_version": "6.4.2",
-  "gemmaturbo_os_version": "6.4.2",
-  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.4.2"
+  "gemmaturbo_os": "6.4.2",
+  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.4.2",
+  "notes": "Gemma Suite v12.19.2 (Studio v12.19.2 + Bench v5.14.2) + GemmaTurbo OS v6.4.2: Fixes build-bootc.yml default BASE_IMAGE to Fedora 44 (Linux 7.3.11+ native Thor dual-OLED kernel), preserves all 0755/0440 permissions inside archives, upgrades ZRAM to zstd (4.6x compression), disables 150+ MB of handheld bloat at boot (geoclue, cups, abrt, xwaylandvideobridge), and upgrades Mode-Aware Turbo RAM Boost to reclaim Decky plugin_loader (221 MB) in AI Mode while keeping games/Steam/Decky 100% protected in Gaming Mode."
 }
