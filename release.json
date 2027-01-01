@@ -1,30 +1,30 @@
 {
-  "version": "12.19.0",
-  "tag": "v12.19.0",
-  "studio_version": "12.19.0",
-  "bench_version": "5.14.0",
-  "os_version": "6.4.0",
-  "notes": "Gemma Suite v12.19.0 (Studio v12.19.0 + Bench v5.14.0) + GemmaTurbo OS v6.4.0: Deep RAM optimization (tuned Linux VM cache pressure, Baloo indexer off, Ollama Q8_0 KV cache + Flash Attention + single-model cap, and Bottom Deck zero-churn polling) plus an omnipresent Mode-Aware Turbo RAM Boost button in the Bottom Deck, Gemma Studio top bar, Steam Game Mode Decky Quick Access Menu, and programmable AYN button.",
+  "version": "12.19.1",
+  "tag": "v12.19.1",
+  "studio_version": "12.19.1",
+  "bench_version": "5.14.1",
+  "os_version": "6.4.1",
+  "notes": "Gemma Suite v12.19.1 (Studio v12.19.1 + Bench v5.14.1) + GemmaTurbo OS v6.4.1: Fixes build-bootc.yml default BASE_IMAGE to Fedora 44 (Linux 7.3.11+ native Thor dual-OLED kernel), preserves all 0755/0440 permissions inside archives, upgrades ZRAM to zstd (4.6x compression), disables 150+ MB of handheld bloat at boot (geoclue, cups, abrt, xwaylandvideobridge), and upgrades Mode-Aware Turbo RAM Boost to reclaim Decky plugin_loader (221 MB) in AI Mode while keeping games/Steam/Decky 100% protected in Gaming Mode.",
   "artifacts": {
     "studio": {
-      "file": "gemma-studio-v12.19.0.zip",
-      "sha256": "6a4916987e8cad9230ad6a1fb0f0e8587691826233ff18fd27ed8d4998884d66",
-      "bytes": 4787135
+      "file": "gemma-studio-v12.19.1.zip",
+      "sha256": "64115dc9413cc49711caf6e75b9ec4489c098744a29c08e7720bf8c470295d5f",
+      "bytes": 4787301
     },
     "bench": {
-      "file": "gemma-bench-v5.14.0.zip",
-      "sha256": "4160763a42fe3d854a4ba2100bb9e45d99692ea47cb820ad45ceb2f77fb05ac3",
-      "bytes": 358842
+      "file": "gemma-bench-v5.14.1.zip",
+      "sha256": "33875b62f537f5e33fcf09e683e9060267703ed48c009dd5b14a0379f270e590",
+      "bytes": 358925
     },
     "os": {
-      "file": "gemmaturbo-os-v6.4.0-arm64.zip",
-      "sha256": "24d11051ac6f436eabe189265f44d668b9629543a4502ce2d31b49db4b22cbc4",
-      "bytes": 7414618
+      "file": "gemmaturbo-os-v6.4.1-arm64.zip",
+      "sha256": "62ff648732ca3d3e6a0c77823e0d9e6a79a90fc9f09a0cd8b6bf8854f722dbde",
+      "bytes": 7415175
     },
     "node_overlay": {
-      "file": "gemma-node-overlay-v12.19.0.tar.gz",
-      "sha256": "558e5e301de6b50ca244155396a3c60b68c5fd95969219be1d31da0b539b40ac",
-      "bytes": 2849816
+      "file": "gemma-node-overlay-v12.19.1.tar.gz",
+      "sha256": "d81669316c6396d6ef5df3965f65820019015662443faf7199f32244fecb6afe",
+      "bytes": 2849873
     }
   }
 }

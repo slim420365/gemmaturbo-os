@@ -110,10 +110,10 @@ def run_turbo(explicit_mode: str = "") -> dict:
     # Common non-essential background bloat safe to stop in ALL modes
     _stop_procs(
         ["baloo_file", "baloo_file_extractor", "plasma-discover", "DiscoverNotifier",
-         "tracker-miner-fs", "localsearch-3", "tracker-extract"],
+         "tracker-miner-fs", "localsearch-3", "tracker-extract", "xwaylandvideobridge"],
         actions,
     )
-    _stop_services(["packagekit.service"], actions)
+    _stop_services(["packagekit.service", "geoclue.service", "cups.service", "abrtd.service", "abrt-oops.service", "abrt-xorg.service"], actions)
 
     if mode == "gaming":
         # Protect active games/Steam/Gamescope/Proton/FEX/Waydroid; unload idle Ollama models
@@ -124,6 +124,7 @@ def run_turbo(explicit_mode: str = "") -> dict:
                 actions.append(f"unloaded_ollama:{','.join(unloaded)}")
     elif mode == "ai":
         # Protect Ollama + active model + Gemma Studio; trim idle gaming/Waydroid daemons
+        _stop_services(["plugin_loader.service"], actions)
         _stop_procs(["steamwebhelper", "steam$", "waydroid-container"], actions)
     else:
         # Desktop mode: gently unload idle Ollama models without touching foreground apps

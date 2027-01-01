@@ -1,4 +1,4 @@
-# GemmaTurbo OS v6.3.0 — 100% Independent Open-Source AYN Thor ARM64 bootc Image
+# GemmaTurbo OS v6.4.1 — 100% Independent Open-Source AYN Thor ARM64 bootc Image
 # Built directly on official upstream Fedora ARM64 bootc + mainline SM8550/Adreno 740/WCN7850 open-source stack.
 ARG BASE_IMAGE=quay.io/fedora/fedora-bootc:44
 ARG THOR_KERNEL_REPO=""
@@ -11,8 +11,8 @@ ARG THOR_KERNEL_PKG="kernel-sm8550-thor"
 ARG THOR_DTB_URL=""
 
 LABEL org.opencontainers.image.title="GemmaTurbo OS (AYN Thor Independent ARM64 Linux)" \
-      org.opencontainers.image.version="6.3.0" \
-      org.opencontainers.image.description="100% independent open-source AYN Thor ARM64 bootc OS built on upstream Fedora ARM64 with automatic THOR_KERNEL_REPO/DTB hook, Snapdragon 8 Gen 2 / Adreno 740 Turnip tuning, Wi-Fi 7 & BT 5.3 + LDAC/aptX-HD audio, Zero-Trust firewall & 100% Offline Air-Gap Privacy Mode, native ARM64 Chromium + Google Services, frameless Bottom AI Deck, Gemma Studio v12.18.0, and Ollama ARM64/Vulkan." \
+      org.opencontainers.image.version="6.4.1" \
+      org.opencontainers.image.description="100% independent open-source AYN Thor ARM64 bootc OS built on upstream Fedora ARM64 with automatic THOR_KERNEL_REPO/DTB hook, Snapdragon 8 Gen 2 / Adreno 740 Turnip tuning, Wi-Fi 7 & BT 5.3 + LDAC/aptX-HD audio, Zero-Trust firewall & 100% Offline Air-Gap Privacy Mode, native ARM64 Chromium + Google Services, frameless Bottom AI Deck, Gemma Studio v12.19.1, and Ollama ARM64/Vulkan." \
       org.opencontainers.image.source="https://github.com/slim420365/gemmaturbo-os"
 
 # 1. Install 100% Open-Source Upstream Fedora ARM64 Stack + Optional Automated AYN Thor SM8550 Kernel/DTB Hook
@@ -75,7 +75,7 @@ COPY rootfs/ /
 
 # 4. Set OS Branding, Python Venv, Permissions, Bluetooth Hardening & Systemd Presets
 RUN set -euo pipefail; \
-    printf 'NAME="GemmaTurbo OS"\nVERSION="6.3.0 (AYN Thor Independent ARM64)"\nID=gemmaturbo\nID_LIKE=fedora\nVERSION_ID="6.3.0"\nPRETTY_NAME="GemmaTurbo OS 6.3.0 (AYN Thor)"\nHOME_URL="https://github.com/slim420365/gemmaturbo-os"\n' > /etc/os-release; \
+    printf 'NAME="GemmaTurbo OS"\nVERSION="6.4.1 (AYN Thor Independent ARM64)"\nID=gemmaturbo\nID_LIKE=fedora\nVERSION_ID="6.4.1"\nPRETTY_NAME="GemmaTurbo OS 6.4.1 (AYN Thor)"\nHOME_URL="https://github.com/slim420365/gemmaturbo-os"\n' > /etc/os-release; \
     python3 -m venv /usr/lib/gemma-studio-venv && \
     /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir --upgrade pip && \
     /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir -r /usr/share/gemma-studio/app/requirements.txt; \
@@ -95,6 +95,7 @@ RUN set -euo pipefail; \
     if [ -f /etc/bluetooth/main.conf ]; then \
         sed -i -E 's/^#?FastConnectable\s*=.*/FastConnectable = true/; s/^#?JustWorksRepairing\s*=.*/JustWorksRepairing = confirm/; s/^#?MultiProfile\s*=.*/MultiProfile = multiple/; s/^#?AutoEnable\s*=.*/AutoEnable = true/; s/^#?Experimental\s*=.*/Experimental = true/' /etc/bluetooth/main.conf; \
     fi; \
+    systemctl mask geoclue.service cups.service abrtd.service abrt-oops.service abrt-xorg.service 2>/dev/null || true; \
     systemctl enable sddm.service NetworkManager.service bluetooth.service power-profiles-daemon.service \
                      firewalld.service tailscaled.service \
                      gemmaturbo-firewall.service gemmaturbo-user-sync.service \

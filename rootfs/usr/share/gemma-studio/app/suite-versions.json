@@ -1,9 +1,9 @@
 {
-  "suite": "12.19.0",
-  "studio": "12.19.0",
-  "bench": "5.14.0",
-  "os_version": "6.4.0",
-  "gemmaturbo_os": "6.4.0",
-  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.4.0",
-  "notes": "Gemma Suite v12.19.0 (Studio v12.19.0 + Bench v5.14.0) + GemmaTurbo OS v6.4.0: Deep RAM optimization (tuned Linux VM cache pressure, Baloo indexer off, Ollama Q8_0 KV cache + Flash Attention + single-model cap, and Bottom Deck zero-churn polling) plus an omnipresent Mode-Aware Turbo RAM Boost button in the Bottom Deck, Gemma Studio top bar, Steam Game Mode Decky Quick Access Menu, and programmable AYN button."
+  "suite": "12.19.1",
+  "studio": "12.19.1",
+  "bench": "5.14.1",
+  "os_version": "6.4.1",
+  "gemmaturbo_os": "6.4.1",
+  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.4.1",
+  "notes": "Gemma Suite v12.19.1 (Studio v12.19.1 + Bench v5.14.1) + GemmaTurbo OS v6.4.1: Fixes build-bootc.yml default BASE_IMAGE to Fedora 44 (Linux 7.3.11+ native Thor dual-OLED kernel), preserves all 0755/0440 permissions inside archives, upgrades ZRAM to zstd (4.6x compression), disables 150+ MB of handheld bloat at boot (geoclue, cups, abrt, xwaylandvideobridge), and upgrades Mode-Aware Turbo RAM Boost to reclaim Decky plugin_loader (221 MB) in AI Mode while keeping games/Steam/Decky 100% protected in Gaming Mode."
 }
