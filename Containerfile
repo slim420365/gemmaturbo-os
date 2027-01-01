@@ -117,18 +117,20 @@ RUN set -euo pipefail; \
             done; \
             echo "Thor loadable initramfs drivers:${THOR_DRIVERS}"; \
             dracut --force --no-hostonly --zstd --add-drivers "$THOR_DRIVERS" --kver "$kver" "$kdir/initramfs.img"; \
-            for req in ufs_qcom phy_qcom_qmp_ufs gcc_sm8550 pinctrl_sm8550 msm; do \
+            lsinitrd "$kdir/initramfs.img" > /tmp/initrd.list; \
+            for req in ufs_qcom phy_qcom_qmp_ufs gcc_sm8550 pinctrl_sm8550 msm panel_chipone_icna35xx; do \
                 fn="$(modinfo -k "$kver" -F filename "$req" 2>/dev/null || true)"; \
                 if [ "$fn" = "(builtin)" ]; then \
                     echo "  OK (built-in): $req"; \
                 elif [ -n "$fn" ]; then \
                     bn="$(basename "$fn")"; \
-                    lsinitrd "$kdir/initramfs.img" | grep -Fq "$bn" || { echo "FATAL: $req ($bn) missing from initramfs!"; exit 1; }; \
+                    grep -Fq "$bn" /tmp/initrd.list || { echo "FATAL: $req ($bn) missing from initramfs!"; exit 1; }; \
                     echo "  OK (initramfs): $req -> $bn"; \
                 else \
                     echo "  WARN (not in kernel tree): $req"; \
                 fi; \
             done; \
+            rm -f /tmp/initrd.list; \
         fi; \
     done; \
     chmod 0755 /usr/bin/gemmaturbo-* /usr/bin/steamos-update /usr/libexec/gemmaturbo/*; \
