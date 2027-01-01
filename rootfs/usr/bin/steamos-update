@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# GemmaTurbo OS v6.4.3 — Native steamos-update shim for Steam Game Mode.
+# Routes Game Mode "Check for Updates / Apply" cleanly to GemmaTurbo OS atomic bootc upgrades.
+set -euo pipefail
+
+case "${1:-check}" in
+    check)
+        if sudo -n /usr/bin/bootc upgrade --check >/dev/null 2>&1; then
+            echo "GemmaTurbo OS update check completed."
+            exit 0
+        fi
+        exit 7
+        ;;
+    now|apply|update)
+        exec sudo -n /usr/bin/bootc upgrade
+        ;;
+    *)
+        echo "Usage: steamos-update [check|now]" >&2
+        exit 2
+        ;;
+esac

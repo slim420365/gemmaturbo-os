@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Called after ostree-finalize-staged.service on shutdown/reboot.
-# Syncs /boot/efi/KERNEL for the staged deployment; safely rolls back if sync fails.
+# GemmaTurbo OS v6.4.3 — Shutdown finalize hook for ostree-finalize-staged.service.
 set -euo pipefail
-if ! /usr/libexec/gemmaturbo/gemmaturbo-bootimg-update; then
-    echo "gemmaturbo-bootimg-finalize: /KERNEL update failed — rolling back staged deployment" >&2
-    bootc rollback || true
-    /usr/libexec/gemmaturbo/gemmaturbo-bootimg-update || true
-    exit 1
-fi
+/usr/libexec/gemmaturbo/gemmaturbo-bootimg-update
