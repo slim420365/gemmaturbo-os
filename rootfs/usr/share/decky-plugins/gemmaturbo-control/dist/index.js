@@ -24,12 +24,20 @@
     const ToggleField = DFL.ToggleField || (({label, checked, onChange}) =>
       R.createElement("button", {onClick: () => onChange(!checked), style:{width:"100%", padding:"8px"}}, `${label}: ${checked ? "ON" : "OFF"}`)
     );
+    const SliderField = DFL.SliderField || (({label, value, min, max, onChange}) =>
+      R.createElement("div", {style:{width:"100%"}},
+        R.createElement("div", {style:{fontSize:"12px", marginBottom:"4px"}}, `${label}: ${value}%`),
+        R.createElement("input", {type:"range", min, max, value, onChange: (e) => onChange(Number(e.target.value)), style:{width:"100%"}})
+      )
+    );
 
     const mode = (st && st.mode) || "gaming";
     const th = (st && st.thermals) || {};
     const fan = (st && st.fan) || {};
     const bat = (st && st.battery) || {};
     const mem = (st && st.memory) || {};
+    const br = (st && st.brightness) || {top: 100, bottom: 100, dual: 100};
+    const vol = (st && st.volume) || {percent: 50, muted: false};
 
     return R.createElement("div", null,
       R.createElement(PanelSection, {title: "AYN Thor Telemetry"},
@@ -42,6 +50,56 @@
             `Bat ${bat.capacity || "--"}% (${bat.watts || 0}W) · RAM ${mem.available_gb || "--"}G Free`,
             st && st.tailscale_ip ? R.createElement("div", null, `Tailscale: ${st.tailscale_ip}`) : null
           )
+        )
+      ),
+      R.createElement(PanelSection, {title: "Dual OLED Brightness & Audio"},
+        R.createElement(PanelSectionRow, null,
+          R.createElement(SliderField, {
+            label: "Top Screen (DSI-2)",
+            value: br.top !== undefined ? br.top : 100,
+            min: 1,
+            max: 100,
+            step: 1,
+            showValue: true,
+            onChange: (v) => callBackend("set_brightness", {target: "top", percent: Math.round(v)}).then(setSt)
+          })
+        ),
+        R.createElement(PanelSectionRow, null,
+          R.createElement(SliderField, {
+            label: "Bottom Screen (DSI-1)",
+            value: br.bottom !== undefined ? br.bottom : 100,
+            min: 0,
+            max: 100,
+            step: 1,
+            showValue: true,
+            onChange: (v) => callBackend("set_brightness", {target: "bottom", percent: Math.round(v)}).then(setSt)
+          })
+        ),
+        R.createElement(PanelSectionRow, null,
+          R.createElement(SliderField, {
+            label: "Dual Screen (Match Both)",
+            value: br.dual !== undefined ? br.dual : 100,
+            min: 1,
+            max: 100,
+            step: 1,
+            showValue: true,
+            onChange: (v) => callBackend("set_brightness", {target: "both", percent: Math.round(v)}).then(setSt)
+          })
+        ),
+        R.createElement(PanelSectionRow, null,
+          R.createElement(SliderField, {
+            label: vol.muted ? "Master Volume (MUTED)" : "Master Volume",
+            value: vol.percent !== undefined ? vol.percent : 50,
+            min: 0,
+            max: 100,
+            step: 1,
+            showValue: true,
+            onChange: (v) => callBackend("set_volume", {percent: Math.round(v)}).then(setSt)
+          })
+        ),
+        R.createElement(PanelSectionRow, null,
+          R.createElement(ButtonItem, {layout:"below", onClick: () => callBackend("toggle_mute").then(setSt)},
+            vol.muted ? "Unmute Audio" : "Mute Audio")
         )
       ),
       R.createElement(PanelSection, {title: "AI Mode Switcher"},
@@ -59,6 +117,13 @@
         )
       ),
       R.createElement(PanelSection, {title: "Thor Hardware Controls"},
+        R.createElement(PanelSectionRow, null,
+          R.createElement(ToggleField, {
+            label: "100% Offline Air-Gap Mode",
+            checked: !!(st && st.offline_mode),
+            onChange: (v) => callBackend("set_offline", {enabled: v}).then(setSt)
+          })
+        ),
         R.createElement(PanelSectionRow, null,
           R.createElement(ToggleField, {
             label: "Adreno 740 Vulkan (Ollama)",

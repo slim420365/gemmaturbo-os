@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — Sunset */
+:root {
+  --gt-l-bg: #fff3f0;
+  --gt-l-surface: #fff9f7;
+  --gt-l-card: #ffe4dc;
+  --gt-l-border: rgba(225,29,72,0.18);
+  --gt-l-text: #3b0d18;
+  --gt-l-muted: #883248;
+  --gt-l-accent: #e11d48;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #e11d48 0.0%, #ea580c 33.3%, #d97706 66.7%, #e11d48 100%);
+  --gt-l-pulse-glow: rgba(225, 29, 72, 0.45);
+
+  --gt-d-bg: #140e17;
+  --gt-d-surface: #1d1422;
+  --gt-d-card: #271b2e;
+  --gt-d-border: rgba(251,113,133,0.22);
+  --gt-d-text: #fff1f2;
+  --gt-d-muted: #fda4af;
+  --gt-d-accent: #fb7185;
+  --gt-d-accent-fg: #140e17;
+  --gt-d-pulse-grad: linear-gradient(90deg, #ff2e63 0.0%, #ff7b00 33.3%, #ffd000 66.7%, #ff2e63 100%);
+  --gt-d-pulse-glow: rgba(255, 123, 0, 0.55);
+}

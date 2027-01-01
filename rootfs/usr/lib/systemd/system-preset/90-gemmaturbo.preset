@@ -2,3 +2,5 @@ enable gemmaturbo-user-sync.service
 enable gemmaturbo-rgb-daemon.service
 enable gemmaturbo-lid-guard.service
 enable tailscaled.service
+enable firewalld.service
+enable gemmaturbo-firewall.service

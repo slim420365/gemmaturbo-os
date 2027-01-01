@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Google Docs
+Comment=Google Docs Documents (GemmaTurbo OS Web App)
+Exec=/usr/bin/gemmaturbo-browser --app=https://docs.google.com
+Icon=chromium-browser
+Terminal=false
+Categories=Network;Office;
+StartupNotify=true

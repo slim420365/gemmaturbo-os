@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=YouTube
+Comment=YouTube Video Streaming (GemmaTurbo OS Web App)
+Exec=/usr/bin/gemmaturbo-browser --app=https://www.youtube.com
+Icon=chromium-browser
+Terminal=false
+Categories=Network;AudioVideo;
+StartupNotify=true

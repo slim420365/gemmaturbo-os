@@ -1,9 +1,24 @@
 #!/usr/bin/env bash
+# GemmaTurbo OS v6.1.0 — All-in-One CLI System Updater
 set -euo pipefail
+BOOTC_IMAGE="ghcr.io/slim420365/gemmaturbo-os:latest"
+APPLY_FLAG=""
+for arg in "$@"; do
+    [[ "$arg" == "--apply" ]] && APPLY_FLAG="--apply"
+done
+
 case "${1:-upgrade}" in
     upgrade|update)
-        echo "[GemmaTurbo OS] Checking for atomic bootc OS image updates..."
-        exec sudo /usr/bin/bootc upgrade --apply
+        echo "[GemmaTurbo OS] Step 1/3: Syncing Decky plugins, CSS Loader themes & boot/suspend animations..."
+        sudo /usr/libexec/gemmaturbo/gemmaturbo-user-sync --online || true
+        echo "[GemmaTurbo OS] Step 2/3: Updating Flatpak apps & runtimes..."
+        flatpak update -y --noninteractive || true
+        echo "[GemmaTurbo OS] Step 3/3: Updating atomic bootc OS image..."
+        if sudo /usr/bin/bootc status 2>/dev/null | grep -qi "gemmaturbo-os"; then
+            exec sudo /usr/bin/bootc upgrade ${APPLY_FLAG}
+        else
+            exec sudo /usr/bin/bootc switch ${APPLY_FLAG} "$BOOTC_IMAGE"
+        fi
         ;;
     rollback)
         echo "[GemmaTurbo OS] Rolling back to previous OS deployment..."
@@ -13,7 +28,7 @@ case "${1:-upgrade}" in
         exec sudo /usr/bin/bootc status
         ;;
     *)
-        echo "Usage: gemmaturbo-os-update [upgrade|rollback|status]" >&2
+        echo "Usage: gemmaturbo-os-update [upgrade [--apply]|rollback|status]" >&2
         exit 2
         ;;
 esac

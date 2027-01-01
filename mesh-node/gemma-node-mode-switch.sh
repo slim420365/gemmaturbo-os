@@ -1,6 +1,6 @@
 #!/bin/sh
 # GemmaTurbo OS v4.3.4 / Gemma Suite v10.9.0 — AYN Thor Game Mode <-> AI Turbo Mode Switcher (POSIX)
-# Target: AYN Thor (Snapdragon 8 Gen 2 / SM8550, Adreno 740) on SD-card Armada OS (or Alpine/Linux)
+# Target: AYN Thor (Snapdragon 8 Gen 2 / SM8550, Adreno 740) on GemmaTurbo OS Independent ARM64 Linux
 # Safety: 100% SD-card isolated. NEVER writes to internal Android storage.
 #
 # Usage:

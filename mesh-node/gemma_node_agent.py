@@ -469,6 +469,40 @@ def _get_status() -> dict[str, Any]:
     }
 
 
+
+import ipaddress as _node_ipaddress
+from urllib.parse import urlparse as _node_urlparse
+
+_NODE_TS_NET = _node_ipaddress.ip_network("100.64.0.0/10")
+
+def _node_is_private_ip(ip_str: str) -> bool:
+    s = (ip_str or "").strip().strip("[]").split("%")[0]
+    if s in ("127.0.0.1", "::1", "localhost"):
+        return True
+    try:
+        addr = _node_ipaddress.ip_address(s)
+        if isinstance(addr, _node_ipaddress.IPv6Address) and addr.ipv4_mapped:
+            addr = addr.ipv4_mapped
+        if addr.is_loopback or addr.is_private or addr.is_link_local:
+            return True
+        return isinstance(addr, _node_ipaddress.IPv4Address) and addr in _NODE_TS_NET
+    except ValueError:
+        return False
+
+def _node_safe_origin(origin: str) -> str:
+    if not origin:
+        return ""
+    try:
+        p = _node_urlparse(origin)
+        h = (p.hostname or "").lower()
+        if p.scheme in ("http", "https") and (
+            h in ("localhost", "127.0.0.1", "::1") or h.endswith(".local") or h.endswith(".ts.net") or _node_is_private_ip(h)
+        ):
+            return origin
+    except Exception:
+        pass
+    return ""
+
 class NodeHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         return
@@ -478,7 +512,13 @@ class NodeHandler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        _orig = _node_safe_origin(self.headers.get("Origin", ""))
+        if _orig:
+            self.send_header("Access-Control-Allow-Origin", _orig)
+            self.send_header("Vary", "Origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(raw)
 
@@ -493,7 +533,13 @@ class NodeHandler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self) -> None:
         self.send_response(HTTPStatus.NO_CONTENT)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        _orig = _node_safe_origin(self.headers.get("Origin", ""))
+        if _orig:
+            self.send_header("Access-Control-Allow-Origin", _orig)
+            self.send_header("Vary", "Origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Mesh-Token")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()

@@ -1,0 +1,26 @@
+"""Thin compatibility facade delegating to the unified gemma_core.debug_kit engine."""
+from __future__ import annotations
+from gemma_core.debug_kit import (
+    PRIVACY_LEVELS,
+    collect_full_service_logs,
+    collect_live_telemetry,
+    collect_mesh_debug_bundle,
+    detect_available_backends,
+    detect_capture_backends,
+    diff_against_baseline,
+    disable_replay_mode,
+    discover_mesh_peers,
+    discover_targets,
+    enable_replay_mode,
+    get_baseline_status,
+    get_output_dir,
+    get_replay_status,
+    get_status,
+    open_recordings_folder,
+    redact_secrets as _redact,
+    save_known_good_baseline,
+    save_replay_bundle,
+    save_uploaded_recording,
+    start_recording,
+    stop_recording,
+)

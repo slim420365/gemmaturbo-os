@@ -1,14 +1,18 @@
 [Unit]
-Description=GemmaTurbo Omnipresent Bottom AI Deck (Game Mode DSI-1)
+Description=GemmaTurbo OS Frameless Bottom OLED AI Deck (DSI-1)
 After=graphical-session.target
-Conflicts=armada-bottom-screen.service
-ConditionPathExists=%t/armada-bottom-env
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/armada-run-bottom -- /usr/bin/gemmaturbo-bottom-deck
-Restart=always
+Environment=QT_QPA_PLATFORM=wayland
+Environment=QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+Environment=GEMMATURBO_BOTTOM_SCREEN=1
+ExecStart=/usr/bin/gemmaturbo-run-bottom -- /usr/bin/gemmaturbo-bottom-deck
+Restart=on-failure
 RestartSec=2
+NoNewPrivileges=yes
 
 [Install]
 WantedBy=default.target

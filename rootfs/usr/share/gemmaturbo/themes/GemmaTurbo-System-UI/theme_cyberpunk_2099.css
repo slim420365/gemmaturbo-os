@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — Cyberpunk 2099 */
+:root {
+  --gt-l-bg: #fefce8;
+  --gt-l-surface: #fffef5;
+  --gt-l-card: #fef9c3;
+  --gt-l-border: rgba(202,138,4,0.24);
+  --gt-l-text: #1c1917;
+  --gt-l-muted: #6b5c14;
+  --gt-l-accent: #ca8a04;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #ca8a04 0.0%, #db2777 33.3%, #0891b2 66.7%, #ca8a04 100%);
+  --gt-l-pulse-glow: rgba(219, 39, 119, 0.45);
+
+  --gt-d-bg: #08090f;
+  --gt-d-surface: #101320;
+  --gt-d-card: #181d30;
+  --gt-d-border: rgba(0,240,255,0.26);
+  --gt-d-text: #f0f9ff;
+  --gt-d-muted: #7dd3fc;
+  --gt-d-accent: #facc15;
+  --gt-d-accent-fg: #08090f;
+  --gt-d-pulse-grad: linear-gradient(90deg, #fcee09 0.0%, #ff007f 33.3%, #00f0ff 66.7%, #fcee09 100%);
+  --gt-d-pulse-glow: rgba(252, 238, 9, 0.55);
+}

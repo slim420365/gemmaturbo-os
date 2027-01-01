@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""GemmaTurbo OS v6.1.0 — 100% Open-Source AYN Thor (QCS8550 / Adreno 740) Power Profile Utility.
+
+Verified against live AYN Thor sysfs:
+  - CPU policies: policy0 (0-2), policy3 (3-6), policy7 (7) via qcom-cpufreq-hw
+    available governors: conservative, ondemand, userspace, performance, schedutil
+  - Adreno 740 GPU devfreq: /sys/class/devfreq/3d00000.gpu
+    available governors: userspace, performance, simple_ondemand
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+STATE_FILE = Path("/run/gemmaturbo/power_profile")
+
+PROFILE_MAP = {
+    "eco": {"ppd": "power-saver", "cpu_gov": "conservative", "gpu_gov": "simple_ondemand"},
+    "balanced": {"ppd": "balanced", "cpu_gov": "schedutil", "gpu_gov": "simple_ondemand"},
+    "performance": {"ppd": "performance", "cpu_gov": "performance", "gpu_gov": "performance"},
+}
+
+
+def get_profile() -> str:
+    if STATE_FILE.exists():
+        val = STATE_FILE.read_text(encoding="utf-8", errors="ignore").strip().lower()
+        if val in PROFILE_MAP:
+            return val
+    try:
+        r = subprocess.run(["powerprofilesctl", "get"], capture_output=True, text=True, timeout=2, check=False)
+        out = r.stdout.strip().lower()
+        if out == "power-saver":
+            return "eco"
+        if out in ("balanced", "performance"):
+            return out
+    except OSError:
+        pass
+    return "balanced"
+
+
+def set_profile(name: str) -> int:
+    key = name.strip().lower()
+    if key == "power-saver":
+        key = "eco"
+    if key not in PROFILE_MAP:
+        print("Usage: gemmaturbo-power profile [eco|balanced|performance]", file=sys.stderr)
+        return 2
+    cfg = PROFILE_MAP[key]
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        STATE_FILE.write_text(key + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+    try:
+        subprocess.run(["powerprofilesctl", "set", cfg["ppd"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False)
+    except OSError:
+        pass
+
+    for gov_file in sorted(Path("/sys/devices/system/cpu/cpufreq").glob("policy*/scaling_governor")):
+        try:
+            avail_file = gov_file.parent / "scaling_available_governors"
+            avail = avail_file.read_text(encoding="utf-8").split() if avail_file.exists() else []
+            target = cfg["cpu_gov"]
+            if avail and target not in avail:
+                target = "schedutil" if "schedutil" in avail else avail[0]
+            gov_file.write_text(target + "\n", encoding="utf-8")
+        except OSError:
+            pass
+
+    for dev in sorted(Path("/sys/class/devfreq").glob("*")):
+        lname = dev.name.lower()
+        if any(tok in lname for tok in ("3d00000.gpu", "gpu", "kgsl")):
+            gfile = dev / "governor"
+            if gfile.exists():
+                try:
+                    avail = (dev / "available_governors").read_text(encoding="utf-8").split() if (dev / "available_governors").exists() else []
+                    target = cfg["gpu_gov"]
+                    if avail and target not in avail:
+                        target = "simple_ondemand" if "simple_ondemand" in avail else avail[0]
+                    gfile.write_text(target + "\n", encoding="utf-8")
+                except OSError:
+                    pass
+    print(key)
+    return 0
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if not args or args[0] != "profile":
+        print("Usage: gemmaturbo-power profile [eco|balanced|performance]", file=sys.stderr)
+        return 2
+    if len(args) == 1:
+        print(get_profile())
+        return 0
+    return set_profile(args[1])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

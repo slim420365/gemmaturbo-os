@@ -1,0 +1,72 @@
+{
+  "DefaultSearchProviderEnabled": true,
+  "DefaultSearchProviderName": "Google",
+  "DefaultSearchProviderSearchURL": "https://www.google.com/search?q={searchTerms}",
+  "DefaultSearchProviderSuggestURL": "https://www.google.com/complete/search?output=chrome&q={searchTerms}",
+  "HomepageLocation": "https://www.google.com",
+  "HomepageIsNewTabPage": false,
+  "RestoreOnStartup": 4,
+  "RestoreOnStartupURLs": [
+    "https://gemini.google.com"
+  ],
+  "BookmarkBarEnabled": true,
+  "ManagedBookmarks": [
+    {
+      "toplevel_name": "GemmaTurbo & Google"
+    },
+    {
+      "name": "Gemma Studio (Local)",
+      "url": "http://127.0.0.1:8420"
+    },
+    {
+      "name": "Gemini",
+      "url": "https://gemini.google.com"
+    },
+    {
+      "name": "Google Drive",
+      "url": "https://drive.google.com"
+    },
+    {
+      "name": "Gmail",
+      "url": "https://mail.google.com"
+    },
+    {
+      "name": "Google Docs",
+      "url": "https://docs.google.com"
+    },
+    {
+      "name": "Google Sheets",
+      "url": "https://sheets.google.com"
+    },
+    {
+      "name": "Google Keep",
+      "url": "https://keep.google.com"
+    },
+    {
+      "name": "Google Calendar",
+      "url": "https://calendar.google.com"
+    },
+    {
+      "name": "Google Photos",
+      "url": "https://photos.google.com"
+    },
+    {
+      "name": "YouTube",
+      "url": "https://www.youtube.com"
+    }
+  ],
+  "MetricsReportingEnabled": false,
+  "BackgroundModeEnabled": false,
+  "HardwareAccelerationModeEnabled": true,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false,
+  "FeedbackSurveysEnabled": false,
+  "NetworkPredictionOptions": 2,
+  "AlternateErrorPagesEnabled": false,
+  "SpellCheckServiceEnabled": false,
+  "PrivacySandboxPromptEnabled": false,
+  "PrivacySandboxAdMeasurementEnabled": false,
+  "PrivacySandboxSiteEnabledAdsEnabled": false,
+  "PrivacySandboxAdTopicsEnabled": false,
+  "SafeBrowsingExtendedReportingEnabled": false,
+  "DnsOverHttpsMode": "automatic"
+}

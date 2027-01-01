@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """
-AYN Thor (SM8550) native hardware telemetry & control utility for GemmaTurbo OS.
-Grounded in verified sysfs paths from Armada OS (kernel 7.2.6 aarch64).
+AYN Thor (QCS8550/SM8550) native hardware telemetry & control utility for GemmaTurbo OS v6.1.0.
+Grounded in verified sysfs paths from live AYN Thor hardware:
+  - Top OLED (DSI-2):    /sys/class/backlight/ae96000.dsi.0 (max_brightness = 4096)
+  - Bottom OLED (DSI-1): /sys/class/backlight/ae94000.dsi.0 (max_brightness = 255)
+  - Audio Sink:          PipeWire WirePlumber (`wpctl`) with `pactl` fallback
 """
-import glob
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -13,8 +16,8 @@ from pathlib import Path
 RGB_TARGETS = [f"rgb:l{i}" for i in range(1, 5)] + [f"rgb:r{i}" for i in range(1, 5)]
 RGB_STATE_FILE = Path("/run/gemmaturbo/rgb-state")
 MODE_STATE_FILE = Path("/run/gemmaturbo/mode")
-TOP_BACKLIGHT = Path("/sys/class/backlight/ae96000.dsi.0")
-BOTTOM_BACKLIGHT = Path("/sys/class/backlight/ae94000.dsi.0")
+TOP_BACKLIGHT = Path(os.environ.get("GEMMATURBO_TOP_BACKLIGHT", "/sys/class/backlight/ae96000.dsi.0"))
+BOTTOM_BACKLIGHT = Path(os.environ.get("GEMMATURBO_BOTTOM_BACKLIGHT", "/sys/class/backlight/ae94000.dsi.0"))
 
 
 def _read_text(path: Path, default: str = "") -> str:
@@ -29,6 +32,125 @@ def _read_int(path: Path, default: int = 0) -> int:
         return int(_read_text(path))
     except (TypeError, ValueError):
         return default
+
+
+def _read_bl_pct(node: Path, default_max: int) -> int:
+    if not node.exists():
+        return 100
+    max_b = _read_int(node / "max_brightness", default_max) or default_max
+    cur_b = _read_int(node / "brightness", max_b)
+    return max(0, min(100, round(cur_b * 100.0 / max_b)))
+
+
+def _write_bl_pct(node: Path, pct: int, default_max: int, min_pct: int = 0) -> bool:
+    if not node.exists():
+        return False
+    clamped = max(min_pct, min(100, int(pct)))
+    max_b = _read_int(node / "max_brightness", default_max) or default_max
+    raw = 0 if clamped == 0 else max(1, round(clamped * max_b / 100.0))
+    try:
+        (node / "brightness").write_text(f"{raw}\n", encoding="utf-8")
+        return True
+    except OSError:
+        return False
+
+
+def read_brightness() -> dict:
+    top_pct = _read_bl_pct(TOP_BACKLIGHT, 4096)
+    bot_pct = _read_bl_pct(BOTTOM_BACKLIGHT, 255)
+    return {
+        "top": top_pct,
+        "bottom": bot_pct,
+        "dual": round((top_pct + bot_pct) / 2.0),
+    }
+
+
+def set_brightness(target: str, pct: int) -> bool:
+    t = target.strip().lower()
+    val = max(0, min(100, int(pct)))
+    ok = False
+    if t == "top":
+        ok = _write_bl_pct(TOP_BACKLIGHT, val, 4096, min_pct=1)
+    elif t == "bottom":
+        ok = _write_bl_pct(BOTTOM_BACKLIGHT, val, 255, min_pct=0)
+    elif t == "both":
+        ok_t = _write_bl_pct(TOP_BACKLIGHT, val, 4096, min_pct=1)
+        ok_b = _write_bl_pct(BOTTOM_BACKLIGHT, val, 255, min_pct=0 if val == 0 else 1)
+        ok = ok_t or ok_b
+    else:
+        return False
+
+    if not ok:
+        try:
+            r = subprocess.run(
+                ["sudo", "-n", "/usr/libexec/gemmaturbo/gemmaturbo-backlight", t, str(val)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2, check=False,
+            )
+            ok = r.returncode == 0
+        except OSError:
+            ok = False
+    return ok
+
+
+def read_volume() -> dict:
+    try:
+        r = subprocess.run(
+            ["/usr/bin/wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
+            capture_output=True, text=True, timeout=2, check=False,
+        )
+        if r.returncode == 0 and r.stdout.strip():
+            out = r.stdout.strip()
+            m = re.search(r"([0-9]+(?:\.[0-9]+)?)", out)
+            pct = max(0, min(100, round(float(m.group(1)) * 100))) if m else 50
+            muted = "[MUTED]" in out.upper()
+            return {"percent": pct, "muted": muted}
+    except OSError:
+        pass
+    try:
+        r = subprocess.run(
+            ["/usr/bin/pactl", "get-sink-volume", "@DEFAULT_SINK@"],
+            capture_output=True, text=True, timeout=2, check=False,
+        )
+        m = re.search(r"(\d+)%", r.stdout)
+        pct = max(0, min(100, int(m.group(1)))) if m else 50
+        rm = subprocess.run(
+            ["/usr/bin/pactl", "get-sink-mute", "@DEFAULT_SINK@"],
+            capture_output=True, text=True, timeout=2, check=False,
+        )
+        muted = "yes" in rm.stdout.lower()
+        return {"percent": pct, "muted": muted}
+    except OSError:
+        pass
+    return {"percent": 50, "muted": False}
+
+
+def set_volume(action: str) -> bool:
+    act = action.strip().lower()
+    try:
+        if act == "mute":
+            cmd = ["/usr/bin/wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1"]
+        elif act == "unmute":
+            cmd = ["/usr/bin/wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"]
+        elif act == "toggle":
+            cmd = ["/usr/bin/wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]
+        else:
+            pct = max(0, min(100, int(float(act.rstrip("%")))))
+            cmd = ["/usr/bin/wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", f"{pct}%"]
+        r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2, check=False)
+        if r.returncode == 0:
+            return True
+    except (OSError, ValueError):
+        pass
+    try:
+        if act in ("mute", "unmute", "toggle"):
+            val = "1" if act == "mute" else ("0" if act == "unmute" else "toggle")
+            cmd = ["/usr/bin/pactl", "set-sink-mute", "@DEFAULT_SINK@", val]
+        else:
+            pct = max(0, min(100, int(float(act.rstrip("%")))))
+            cmd = ["/usr/bin/pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{pct}%"]
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2, check=False).returncode == 0
+    except (OSError, ValueError):
+        return False
 
 
 def read_thermals() -> dict:
@@ -107,7 +229,7 @@ def read_tailscale_ip() -> str:
 def read_power_profile() -> str:
     try:
         r = subprocess.run(
-            ["/usr/bin/armada-power", "profile"],
+            ["/usr/bin/gemmaturbo-power", "profile"],
             capture_output=True, text=True, timeout=2, check=False
         )
         if r.returncode == 0:
@@ -131,7 +253,7 @@ def get_telemetry() -> dict:
     if ollama_env.exists():
         vulkan_on = "OLLAMA_VULKAN=1" in ollama_env.read_text(errors="ignore")
     return {
-        "device": "AYN Thor (SM8550)",
+        "device": "AYN Thor (QCS8550)",
         "gpu": "Turnip Adreno 740 (Vulkan 1.4)",
         "mode": _read_text(MODE_STATE_FILE, "gaming"),
         "rgb_state": _read_text(RGB_STATE_FILE, "off"),
@@ -140,6 +262,9 @@ def get_telemetry() -> dict:
         "ollama_active": read_service_active("ollama.service", user=True),
         "studio_active": read_service_active("gemma-studio.service", user=True),
         "tailscale_ip": read_tailscale_ip(),
+        "offline_mode": (Path("/run/gemmaturbo/offline").exists() and Path("/run/gemmaturbo/offline").read_text().strip() == "1"),
+        "brightness": read_brightness(),
+        "volume": read_volume(),
         "thermals": read_thermals(),
         "fan": read_fan(),
         "battery": read_battery(),
@@ -162,9 +287,27 @@ def main():
         print(json.dumps(get_telemetry(), indent=2))
         return 0
     if cmd == "rgb" and len(sys.argv) >= 3:
-        ok = set_rgb_state(sys.argv[2])
-        return 0 if ok else 1
-    print("Usage: gemmaturbo-hw telemetry | rgb <off|ready|thinking|accelerator|standby|restore>", file=sys.stderr)
+        return 0 if set_rgb_state(sys.argv[2]) else 1
+    if cmd == "brightness":
+        if len(sys.argv) == 2:
+            print(json.dumps(read_brightness()))
+            return 0
+        if len(sys.argv) >= 4:
+            try:
+                pct = int(float(sys.argv[3].rstrip("%")))
+            except ValueError:
+                return 2
+            return 0 if set_brightness(sys.argv[2], pct) else 1
+    if cmd == "volume":
+        if len(sys.argv) == 2:
+            print(json.dumps(read_volume()))
+            return 0
+        if len(sys.argv) >= 3:
+            return 0 if set_volume(sys.argv[2]) else 1
+    print(
+        "Usage: gemmaturbo-hw telemetry | rgb <state> | brightness [top|bottom|both <0-100>] | volume [0-100|mute|unmute|toggle]",
+        file=sys.stderr,
+    )
     return 2
 
 

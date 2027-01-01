@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Google Calendar
+Comment=Google Calendar (GemmaTurbo OS Web App)
+Exec=/usr/bin/gemmaturbo-browser --app=https://calendar.google.com
+Icon=chromium-browser
+Terminal=false
+Categories=Network;Office;
+StartupNotify=true

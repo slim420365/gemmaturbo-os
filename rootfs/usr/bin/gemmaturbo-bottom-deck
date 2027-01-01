@@ -1,112 +1,183 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS v5.1.0 — Omnipresent Thor Bottom AI Deck (DSI-1).
-Starts automatically at boot in BOTH Steam Game Mode (via armada-run-bottom)
+GemmaTurbo OS v6.1.0 — Omnipresent Thor Bottom AI Deck (DSI-1, 443x386).
+Starts automatically at boot in BOTH Steam Game Mode (via gemmaturbo-run-bottom)
 and Plasma Desktop Mode (via /etc/xdg/autostart), whether or not Gemma Studio is open.
+- Zero-clipping 443x386 layout: every widget uses compact margins and minimumWidth(0).
+- 2-Tab Interface:
+    * Tab 1 (Deck): Telemetry, Mode Switcher, Hardware Controls, Quick Display/Audio bar, Utility Row + Air-Gap.
+    * Tab 2 (Display & Audio): Dedicated Top Screen (DSI-2), Bottom Screen (DSI-1), and Dual Screen
+      (Match Both) brightness sliders + quick presets + Master Volume slider & Mute / +/-10% buttons.
+- Zero UI freezes: all hardware/HTTP actions run off the Qt main thread with smooth drag debouncing.
 """
-import json
 import os
+
+os.environ["QT_WAYLAND_DISABLE_WINDOWDECORATION"] = "1"
+
+import json
 import subprocess
 import sys
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (
-    QApplication, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget, QFrame
-)
+import threading
+import urllib.request
+
+try:
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtWidgets import (
+        QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
+        QSizePolicy, QSlider, QStackedWidget, QVBoxLayout, QWidget,
+    )
+except ImportError:
+    from PyQt6.QtCore import Qt, QTimer
+    from PyQt6.QtGui import QGuiApplication
+    from PyQt6.QtWidgets import (
+        QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
+        QSizePolicy, QSlider, QStackedWidget, QVBoxLayout, QWidget,
+    )
 
 STYLE = """
-QWidget {
-    background-color: #0B0F17;
-    color: #E6EDF7;
-    font-family: 'Noto Sans', sans-serif;
-}
-QFrame#card {
-    background-color: #131B2A;
-    border: 1px solid #23324D;
-    border-radius: 10px;
-}
-QLabel#title {
-    font-size: 15px;
-    font-weight: 700;
-    color: #38BDF8;
-}
-QLabel#sub {
-    font-size: 11px;
-    color: #94A3B8;
-}
-QLabel#metric {
-    font-size: 13px;
-    font-weight: 700;
-    color: #F8FAFC;
-}
-QPushButton {
-    background-color: #1B263B;
-    color: #F1F5F9;
-    border: 1px solid #334155;
-    border-radius: 8px;
-    padding: 8px 6px;
-    font-size: 12px;
-    font-weight: 600;
-}
-QPushButton:pressed {
-    background-color: #0284C7;
-}
-QPushButton#activeBtn {
-    background-color: #0EA5E9;
-    color: #06101B;
-    border: 1px solid #38BDF8;
-}
-QPushButton#amberBtn {
-    background-color: #D97706;
-    color: #0B0F17;
-    border: 1px solid #F59E0B;
-}
-QPushButton#studioBtn {
-    background-color: #0F766E;
-    color: #ECFEFF;
-    border: 1px solid #2DD4BF;
-}
+QWidget { background-color: #0B0F17; color: #E6EDF7; font-family: 'Noto Sans', sans-serif; border: none; }
+QFrame#card { background-color: #131B2A; border: 1px solid #23324D; border-radius: 9px; }
+QLabel#title { font-size: 12px; font-weight: 800; color: #38BDF8; letter-spacing: 0.3px; }
+QLabel#sub { font-size: 10px; color: #94A3B8; }
+QLabel#metric { font-size: 11px; font-weight: 700; color: #F8FAFC; }
+QLabel#secTitle { font-size: 10.5px; font-weight: 700; color: #38BDF8; }
+QLabel#sliderLbl { font-size: 11px; font-weight: 600; color: #E2E8F0; }
+QLabel#sliderVal { font-size: 11px; font-weight: 700; color: #38BDF8; }
+QPushButton { background-color: #1B263B; color: #F1F5F9; border: 1px solid #334155; border-radius: 7px; padding: 5px 4px; font-size: 10.5px; font-weight: 600; }
+QPushButton:pressed { background-color: #0284C7; }
+QPushButton#tabBtn { background-color: #131B2A; color: #94A3B8; border: 1px solid #23324D; border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 700; }
+QPushButton#tabBtnActive { background-color: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 800; }
+QPushButton#activeBtn { background-color: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; }
+QPushButton#amberBtn { background-color: #D97706; color: #0B0F17; border: 1px solid #F59E0B; }
+QPushButton#studioBtn { background-color: #0F766E; color: #ECFEFF; border: 1px solid #2DD4BF; }
+QPushButton#airgapOn { background-color: #991B1B; color: #FEE2E2; border: 1px solid #F87171; }
+QPushButton#quickBar { background-color: #131B2A; color: #CBD5E1; border: 1px solid #23324D; border-radius: 7px; padding: 4px 6px; font-size: 10.5px; font-weight: 600; text-align: left; }
+QPushButton#presetBtn { background-color: #1E293B; color: #E2E8F0; border: 1px solid #334155; border-radius: 6px; padding: 4px 4px; font-size: 10px; font-weight: 600; }
+QSlider::groove:horizontal { height: 8px; background: #1E293B; border: 1px solid #334155; border-radius: 4px; }
+QSlider::sub-page:horizontal { background: #0EA5E9; border-radius: 4px; }
+QSlider#dualSlider::sub-page:horizontal { background: #2DD4BF; border-radius: 4px; }
+QSlider#volSlider::sub-page:horizontal { background: #F59E0B; border-radius: 4px; }
+QSlider::handle:horizontal { background: #F8FAFC; border: 2px solid #38BDF8; width: 18px; height: 18px; margin: -6px 0; border-radius: 9px; }
+QSlider#dualSlider::handle:horizontal { border-color: #2DD4BF; }
+QSlider#volSlider::handle:horizontal { border-color: #F59E0B; }
 """
+
+
+def _studio_post(endpoint: str, payload: dict, timeout: float = 6.0) -> tuple[bool, dict]:
+    raw = json.dumps(payload).encode("utf-8")
+    for port in (8420, 8787):
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}{endpoint}",
+                data=raw,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return True, json.loads(resp.read().decode("utf-8", "ignore") or "{}")
+        except Exception:
+            continue
+    return False, {}
+
+
+def _fit(widget: QWidget) -> QWidget:
+    widget.setMinimumWidth(0)
+    widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+    return widget
 
 
 class BottomDeck(QWidget):
     def __init__(self, desktop_mode: bool = False):
         super().__init__()
+        self._desktop_mode = desktop_mode
         self.setWindowTitle("GemmaTurbo Bottom AI Deck")
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.CustomizeWindowHint
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(STYLE)
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(10, 8, 10, 8)
-        root.setSpacing(8)
+        self._dragging = {"top": False, "bottom": False, "both": False, "vol": False}
+        self._pending_hw = {}
+        self._hw_lock = threading.Lock()
+        self._debounce = QTimer(self)
+        self._debounce.setSingleShot(True)
+        self._debounce.setInterval(45)
+        self._debounce.timeout.connect(self._flush_hw_queue)
 
+        root = QVBoxLayout(self)
+        root.setContentsMargins(6, 5, 6, 5)
+        root.setSpacing(5)
+
+        # ---- Header: Title + Status + 2-Tab Switcher (fits inside 431px) ----
         hdr = QHBoxLayout()
-        self.lbl_title = QLabel("GEMMATURBO // THOR DECK")
+        hdr.setSpacing(4)
+        self.lbl_title = QLabel("THOR DECK")
         self.lbl_title.setObjectName("title")
         self.lbl_status = QLabel("ONLINE")
         self.lbl_status.setObjectName("sub")
+        self.btn_tab_deck = QPushButton("Deck")
+        self.btn_tab_deck.setObjectName("tabBtnActive")
+        self.btn_tab_media = QPushButton("Display & Audio")
+        self.btn_tab_media.setObjectName("tabBtn")
+        self.btn_tab_deck.clicked.connect(lambda: self._switch_tab(0))
+        self.btn_tab_media.clicked.connect(lambda: self._switch_tab(1))
         hdr.addWidget(self.lbl_title)
-        hdr.addStretch()
         hdr.addWidget(self.lbl_status)
-        self.btn_upd = QPushButton("Update OS")
-        self.btn_upd.setStyleSheet("padding:4px 8px;font-size:11px;")
-        self.btn_upd.clicked.connect(lambda: subprocess.Popen(["/usr/bin/gemmaturbo-updater-gui"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-        hdr.addWidget(self.btn_upd)
+        hdr.addStretch()
+        hdr.addWidget(self.btn_tab_deck)
+        hdr.addWidget(self.btn_tab_media)
         root.addLayout(hdr)
 
+        self.stack = QStackedWidget()
+        root.addWidget(self.stack, 1)
+
+        self._build_deck_tab()
+        self._build_media_tab()
+
+        self._rec_on = False
+        self._replay_on = False
+        self._vulkan_on = False
+        self._offline_on = False
+        self._muted = False
+        self._rgb_states = ["ready", "thinking", "accelerator", "restore", "off"]
+        self._rgb_idx = 0
+        self._power_modes = ["eco", "balanced", "performance"]
+        self._power_idx = 1
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start(2000)
+        self.refresh()
+
+        self._enforce_fullscreen()
+        QTimer.singleShot(250, self._enforce_fullscreen)
+        QTimer.singleShot(1200, self._enforce_fullscreen)
+
+    def _build_deck_tab(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(5)
+
+        # Telemetry Card (compact 3x2, zero horizontal overflow)
         card = QFrame()
         card.setObjectName("card")
         cg = QGridLayout(card)
-        cg.setContentsMargins(10, 8, 10, 8)
-        cg.setSpacing(6)
+        cg.setContentsMargins(7, 5, 7, 5)
+        cg.setSpacing(4)
 
         self.m_cpu = QLabel("CPU --°C")
         self.m_gpu = QLabel("GPU --°C")
-        self.m_fan = QLabel("FAN -- RPM")
+        self.m_fan = QLabel("FAN --")
         self.m_bat = QLabel("BAT --%")
-        self.m_ram = QLabel("RAM -- GB")
-        self.m_ip = QLabel("MESH --")
+        self.m_ram = QLabel("RAM --G")
+        self.m_ip = QLabel("TS LAN")
         for lbl in (self.m_cpu, self.m_gpu, self.m_fan, self.m_bat, self.m_ram, self.m_ip):
             lbl.setObjectName("metric")
+            lbl.setMinimumWidth(0)
 
         cg.addWidget(self.m_cpu, 0, 0)
         cg.addWidget(self.m_gpu, 0, 1)
@@ -114,26 +185,29 @@ class BottomDeck(QWidget):
         cg.addWidget(self.m_bat, 1, 0)
         cg.addWidget(self.m_ram, 1, 1)
         cg.addWidget(self.m_ip, 1, 2)
-        root.addWidget(card)
+        lay.addWidget(card)
 
+        # AI Mode Switcher
         modes = QHBoxLayout()
-        self.btn_work = QPushButton("Workstation")
-        self.btn_accel = QPushButton("Accelerator")
-        self.btn_game = QPushButton("Gaming")
-        self.btn_work.clicked.connect(lambda: self._run_ctl_sync("workstation"))
-        self.btn_accel.clicked.connect(lambda: self._run_ctl_sync("accelerator"))
-        self.btn_game.clicked.connect(lambda: self._run_ctl_sync("gaming"))
+        modes.setSpacing(5)
+        self.btn_work = _fit(QPushButton("Workstation"))
+        self.btn_accel = _fit(QPushButton("Accelerator"))
+        self.btn_game = _fit(QPushButton("Gaming"))
+        self.btn_work.clicked.connect(lambda: self._run_ctl_async("workstation"))
+        self.btn_accel.clicked.connect(lambda: self._run_ctl_async("accelerator"))
+        self.btn_game.clicked.connect(lambda: self._run_ctl_async("gaming"))
         modes.addWidget(self.btn_work)
         modes.addWidget(self.btn_accel)
         modes.addWidget(self.btn_game)
-        root.addLayout(modes)
+        lay.addLayout(modes)
 
+        # Hardware Controls & Studio Launch
         grid = QGridLayout()
-        grid.setSpacing(6)
-        self.btn_vulkan = QPushButton("Adreno Vulkan: OFF")
-        self.btn_rgb = QPushButton("RGB: READY")
-        self.btn_perf = QPushButton("Power: Balanced")
-        self.btn_studio = QPushButton("Launch Studio")
+        grid.setSpacing(5)
+        self.btn_vulkan = _fit(QPushButton("Vulkan: OFF"))
+        self.btn_rgb = _fit(QPushButton("RGB: READY"))
+        self.btn_perf = _fit(QPushButton("Power: Balanced"))
+        self.btn_studio = _fit(QPushButton("Launch Studio"))
         self.btn_studio.setObjectName("studioBtn")
 
         self.btn_vulkan.clicked.connect(self._toggle_vulkan)
@@ -145,51 +219,371 @@ class BottomDeck(QWidget):
         grid.addWidget(self.btn_rgb, 0, 1)
         grid.addWidget(self.btn_perf, 1, 0)
         grid.addWidget(self.btn_studio, 1, 1)
-        root.addLayout(grid)
+        lay.addLayout(grid)
 
-        self._vulkan_on = False
-        self._rgb_states = ["ready", "thinking", "accelerator", "restore", "off"]
-        self._rgb_idx = 0
-        self._power_modes = ["eco", "balanced", "performance"]
-        self._power_idx = 1
+        # Quick Display & Audio Strip (taps straight to Tab 2 + instant Mute)
+        qrow = QHBoxLayout()
+        qrow.setSpacing(5)
+        self.btn_quick_media = _fit(QPushButton("Top 100% · Bot 100% · Vol 50%"))
+        self.btn_quick_media.setObjectName("quickBar")
+        self.btn_quick_media.clicked.connect(lambda: self._switch_tab(1))
+        self.btn_quick_mute = QPushButton("Mute")
+        self.btn_quick_mute.setFixedWidth(58)
+        self.btn_quick_mute.clicked.connect(self._toggle_mute)
+        qrow.addWidget(self.btn_quick_media, 1)
+        qrow.addWidget(self.btn_quick_mute)
+        lay.addLayout(qrow)
 
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.refresh)
-        self.timer.start(2000)
-        self.refresh()
+        # Utility Row (Rec | Replay 60s + Off | Air-Gap | Update)
+        util = QHBoxLayout()
+        util.setSpacing(4)
+        self.btn_rec = _fit(QPushButton("Rec"))
+        self.btn_rec.setStyleSheet("background:#7F1D1D;border-color:#EF4444;")
+        self.btn_rec.clicked.connect(self._toggle_debug_rec)
 
-        if desktop_mode:
-            screens = QGuiApplication.screens()
-            bot = next((sc for sc in screens if "DSI-1" in sc.name()), None)
-            if bot:
-                self.setGeometry(bot.availableGeometry())
-                self.showFullScreen()
-            else:
-                self.resize(443, 386)
-                self.show()
+        self.btn_replay = _fit(QPushButton("Replay 60s"))
+        self.btn_replay.setStyleSheet("background:#1E293B;border-color:#38BDF8;")
+        self.btn_replay.clicked.connect(self._toggle_or_save_replay)
+
+        self.btn_replay_off = QPushButton("Off")
+        self.btn_replay_off.setFixedWidth(36)
+        self.btn_replay_off.setStyleSheet("background:#334155;border-color:#64748B;")
+        self.btn_replay_off.setVisible(False)
+        self.btn_replay_off.clicked.connect(self._disable_replay)
+
+        self.btn_offline = _fit(QPushButton("Air-Gap"))
+        self.btn_offline.clicked.connect(self._toggle_offline)
+
+        self.btn_upd = _fit(QPushButton("Update"))
+        self.btn_upd.clicked.connect(
+            lambda: subprocess.Popen(["/usr/bin/gemmaturbo-updater-gui"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        )
+
+        util.addWidget(self.btn_rec)
+        util.addWidget(self.btn_replay)
+        util.addWidget(self.btn_replay_off)
+        util.addWidget(self.btn_offline)
+        util.addWidget(self.btn_upd)
+        lay.addLayout(util)
+
+        self.stack.addWidget(page)
+
+    def _make_slider_row(self, title: str, key: str, min_val: int, obj_name: str = ""):
+        wrap = QVBoxLayout()
+        wrap.setSpacing(2)
+        top = QHBoxLayout()
+        lbl = QLabel(title)
+        lbl.setObjectName("sliderLbl")
+        val = QLabel("100%")
+        val.setObjectName("sliderVal")
+        top.addWidget(lbl)
+        top.addStretch()
+        top.addWidget(val)
+        wrap.addLayout(top)
+
+        sl = QSlider(Qt.Orientation.Horizontal)
+        sl.setRange(min_val, 100)
+        sl.setValue(100)
+        sl.setMinimumHeight(22)
+        if obj_name:
+            sl.setObjectName(obj_name)
+        sl.sliderPressed.connect(lambda k=key: self._set_dragging(k, True))
+        sl.sliderReleased.connect(lambda k=key: self._on_slider_release(k))
+        wrap.addWidget(sl)
+        return wrap, sl, val
+
+    def _build_media_tab(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+
+        # ---- Dual-OLED Brightness Card ----
+        bcard = QFrame()
+        bcard.setObjectName("card")
+        bl = QVBoxLayout(bcard)
+        bl.setContentsMargins(8, 6, 8, 6)
+        bl.setSpacing(4)
+
+        b_hdr = QLabel("DUAL OLED BRIGHTNESS")
+        b_hdr.setObjectName("secTitle")
+        bl.addWidget(b_hdr)
+
+        row_top, self.sl_top, self.val_top = self._make_slider_row("Top Screen (DSI-2)", "top", 1)
+        row_bot, self.sl_bot, self.val_bot = self._make_slider_row("Bottom Screen (DSI-1)", "bottom", 0)
+        row_dual, self.sl_dual, self.val_dual = self._make_slider_row("Dual Screen (Match Both)", "both", 1, "dualSlider")
+
+        self.sl_top.valueChanged.connect(self._on_top_changed)
+        self.sl_bot.valueChanged.connect(self._on_bot_changed)
+        self.sl_dual.valueChanged.connect(self._on_dual_changed)
+
+        bl.addLayout(row_top)
+        bl.addLayout(row_bot)
+        bl.addLayout(row_dual)
+
+        # Quick Brightness Presets
+        prow = QHBoxLayout()
+        prow.setSpacing(4)
+        for label, target, pct in [
+            ("Night 15%", "both", 15),
+            ("50%", "both", 50),
+            ("100%", "both", 100),
+            ("Bot Off", "bottom", 0),
+        ]:
+            b = _fit(QPushButton(label))
+            b.setObjectName("presetBtn")
+            b.clicked.connect(lambda _=False, t=target, p=pct: self._apply_preset_brightness(t, p))
+            prow.addWidget(b)
+        bl.addLayout(prow)
+        lay.addWidget(bcard)
+
+        # ---- Master Audio Volume Card ----
+        vcard = QFrame()
+        vcard.setObjectName("card")
+        vl = QVBoxLayout(vcard)
+        vl.setContentsMargins(8, 6, 8, 6)
+        vl.setSpacing(4)
+
+        v_hdr = QLabel("MASTER AUDIO VOLUME")
+        v_hdr.setObjectName("secTitle")
+        vl.addWidget(v_hdr)
+
+        row_vol, self.sl_vol, self.val_vol = self._make_slider_row("Speaker / Headphones", "vol", 0, "volSlider")
+        self.sl_vol.valueChanged.connect(self._on_vol_changed)
+        vl.addLayout(row_vol)
+
+        vrow = QHBoxLayout()
+        vrow.setSpacing(5)
+        self.btn_mute = _fit(QPushButton("Mute"))
+        self.btn_mute.clicked.connect(self._toggle_mute)
+        btn_vdown = _fit(QPushButton("-10%"))
+        btn_vdown.setObjectName("presetBtn")
+        btn_vdown.clicked.connect(lambda: self._step_volume(-10))
+        btn_vup = _fit(QPushButton("+10%"))
+        btn_vup.setObjectName("presetBtn")
+        btn_vup.clicked.connect(lambda: self._step_volume(10))
+        vrow.addWidget(self.btn_mute, 2)
+        vrow.addWidget(btn_vdown, 1)
+        vrow.addWidget(btn_vup, 1)
+        vl.addLayout(vrow)
+        lay.addWidget(vcard)
+
+        self.stack.addWidget(page)
+
+    def _switch_tab(self, idx: int):
+        self.stack.setCurrentIndex(idx)
+        self.btn_tab_deck.setObjectName("tabBtnActive" if idx == 0 else "tabBtn")
+        self.btn_tab_media.setObjectName("tabBtnActive" if idx == 1 else "tabBtn")
+        for b in (self.btn_tab_deck, self.btn_tab_media):
+            b.style().unpolish(b)
+            b.style().polish(b)
+
+    def _set_dragging(self, key: str, state: bool):
+        self._dragging[key] = state
+
+    def _on_slider_release(self, key: str):
+        self._dragging[key] = False
+        self._flush_hw_queue()
+
+    def _queue_hw(self, key: str, cmd: list[str]):
+        with self._hw_lock:
+            self._pending_hw[key] = cmd
+        if not self._debounce.isActive():
+            self._debounce.start()
+
+    def _flush_hw_queue(self):
+        with self._hw_lock:
+            items = list(self._pending_hw.values())
+            self._pending_hw.clear()
+        if not items:
+            return
+        def _worker():
+            for cmd in items:
+                subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_top_changed(self, val: int):
+        self.val_top.setText(f"{val}%")
+        if not self._dragging["both"]:
+            self.sl_dual.blockSignals(True)
+            self.sl_dual.setValue(round((val + self.sl_bot.value()) / 2))
+            self.val_dual.setText(f"{self.sl_dual.value()}%")
+            self.sl_dual.blockSignals(False)
+            self._queue_hw("top", ["/usr/bin/gemmaturbo-hw", "brightness", "top", str(val)])
+        self._update_quick_bar()
+
+    def _on_bot_changed(self, val: int):
+        self.val_bot.setText("OFF" if val == 0 else f"{val}%")
+        if not self._dragging["both"]:
+            self.sl_dual.blockSignals(True)
+            self.sl_dual.setValue(round((self.sl_top.value() + val) / 2))
+            self.val_dual.setText(f"{self.sl_dual.value()}%")
+            self.sl_dual.blockSignals(False)
+            self._queue_hw("bottom", ["/usr/bin/gemmaturbo-hw", "brightness", "bottom", str(val)])
+        self._update_quick_bar()
+
+    def _on_dual_changed(self, val: int):
+        self.val_dual.setText(f"{val}%")
+        self.sl_top.blockSignals(True)
+        self.sl_bot.blockSignals(True)
+        self.sl_top.setValue(val)
+        self.sl_bot.setValue(val)
+        self.val_top.setText(f"{val}%")
+        self.val_bot.setText(f"{val}%")
+        self.sl_top.blockSignals(False)
+        self.sl_bot.blockSignals(False)
+        self._queue_hw("both", ["/usr/bin/gemmaturbo-hw", "brightness", "both", str(val)])
+        self._update_quick_bar()
+
+    def _apply_preset_brightness(self, target: str, pct: int):
+        if target == "both":
+            self.sl_dual.setValue(pct)
+        elif target == "bottom":
+            self.sl_bot.setValue(pct)
+        elif target == "top":
+            self.sl_top.setValue(pct)
+        self._flush_hw_queue()
+
+    def _on_vol_changed(self, val: int):
+        self.val_vol.setText(f"{val}% (MUTED)" if self._muted else f"{val}%")
+        self._queue_hw("vol", ["/usr/bin/gemmaturbo-hw", "volume", str(val)])
+        self._update_quick_bar()
+
+    def _step_volume(self, delta: int):
+        nxt = max(0, min(100, self.sl_vol.value() + delta))
+        self.sl_vol.setValue(nxt)
+        self._flush_hw_queue()
+
+    def _toggle_mute(self):
+        self._muted = not self._muted
+        self._apply_mute_style()
+        def _worker():
+            subprocess.run(["/usr/bin/gemmaturbo-hw", "volume", "toggle"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            QTimer.singleShot(150, self.refresh)
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _apply_mute_style(self):
+        lbl = "Unmute" if self._muted else "Mute"
+        obj = "amberBtn" if self._muted else ""
+        for b in (self.btn_mute, self.btn_quick_mute):
+            b.setText(lbl)
+            b.setObjectName(obj)
+            b.style().unpolish(b)
+            b.style().polish(b)
+        self.val_vol.setText(f"{self.sl_vol.value()}% (MUTED)" if self._muted else f"{self.sl_vol.value()}%")
+        self._update_quick_bar()
+
+    def _update_quick_bar(self):
+        t = self.sl_top.value()
+        b = self.sl_bot.value()
+        v = self.sl_vol.value()
+        b_txt = "OFF" if b == 0 else f"{b}%"
+        v_txt = "MUTE" if self._muted else f"{v}%"
+        self.btn_quick_media.setText(f"Top {t}%  ·  Bot {b_txt}  ·  Vol {v_txt}")
+
+    def _enforce_fullscreen(self):
+        screens = QGuiApplication.screens()
+        target = next((sc for sc in screens if "DSI-1" in sc.name()), None)
+        if target is None and screens:
+            target = QGuiApplication.primaryScreen() or screens[0]
+        if target is not None:
+            geom = target.geometry()
+            self.setGeometry(geom)
+            self.setWindowState(Qt.WindowState.WindowFullScreen)
+            self.showFullScreen()
         else:
+            self.resize(443, 386)
             self.showFullScreen()
 
-    def _run_ctl_sync(self, *args):
-        subprocess.run(["/usr/bin/gemmaturbo-ctl", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        self.refresh()
+    def _run_ctl_async(self, *args):
+        def _worker():
+            subprocess.run(["/usr/bin/gemmaturbo-ctl", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            QTimer.singleShot(0, self.refresh)
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _toggle_offline(self):
+        target = "off" if self._offline_on else "on"
+        self.btn_offline.setText("...")
+        self._run_ctl_async("offline", target)
 
     def _toggle_vulkan(self):
         target = "off" if self._vulkan_on else "on"
-        self.btn_vulkan.setText(f"Adreno Vulkan: {'ON' if target == 'on' else 'OFF'}...")
-        QApplication.processEvents()
-        self._run_ctl_sync("vulkan", target)
+        self.btn_vulkan.setText(f"Vulkan: {'ON' if target == 'on' else 'OFF'}...")
+        self._run_ctl_async("vulkan", target)
 
     def _cycle_rgb(self):
         self._rgb_idx = (self._rgb_idx + 1) % len(self._rgb_states)
-        self._run_ctl_sync("rgb", self._rgb_states[self._rgb_idx])
+        self._run_ctl_async("rgb", self._rgb_states[self._rgb_idx])
 
     def _cycle_power(self):
         self._power_idx = (self._power_idx + 1) % len(self._power_modes)
         nxt = self._power_modes[self._power_idx]
         self.btn_perf.setText(f"Power: {nxt.title()}...")
-        QApplication.processEvents()
-        self._run_ctl_sync("power", nxt)
+        self._run_ctl_async("power", nxt)
+
+    def _toggle_or_save_replay(self):
+        was_on = self._replay_on
+        self.btn_replay.setText("Saving..." if was_on else "Starting...")
+        def _worker():
+            ep = "/api/debug/replay/save" if was_on else "/api/debug/replay/enable"
+            body = {"title": "Thor Bottom Deck 60s Replay"} if was_on else {"level": "screen_and_mic"}
+            ok, _ = _studio_post(ep, body, timeout=8.0)
+            def _ui():
+                if ok and not was_on:
+                    self._replay_on = True
+                    self.btn_replay.setText("Save 60s")
+                    self.btn_replay.setStyleSheet("background:#B45309;border-color:#F59E0B;color:#fff;")
+                    self.btn_replay_off.setVisible(True)
+                elif ok and was_on:
+                    self.btn_replay.setText("Saved!")
+                    QTimer.singleShot(2500, lambda: self.btn_replay.setText("Save 60s" if self._replay_on else "Replay 60s"))
+                else:
+                    self.btn_replay.setText("Studio Off")
+                    QTimer.singleShot(2000, lambda: self.btn_replay.setText("Save 60s" if self._replay_on else "Replay 60s"))
+            QTimer.singleShot(0, _ui)
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _disable_replay(self):
+        def _worker():
+            _studio_post("/api/debug/replay/disable", {}, timeout=5.0)
+            def _ui():
+                self._replay_on = False
+                self.btn_replay.setText("Replay 60s")
+                self.btn_replay.setStyleSheet("background:#1E293B;border-color:#38BDF8;")
+                self.btn_replay_off.setVisible(False)
+            QTimer.singleShot(0, _ui)
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _toggle_debug_rec(self):
+        was_on = self._rec_on
+        self.btn_rec.setText("Saving..." if was_on else "Starting...")
+        def _worker():
+            ep = "/api/debug/record/stop" if was_on else "/api/debug/record/start"
+            body = {} if was_on else {"level": "screen_and_mic", "mic": True, "title": "Thor Bottom Deck Clip"}
+            ok, _ = _studio_post(ep, body, timeout=8.0)
+            if not ok:
+                subprocess.Popen(
+                    ["bash", "-lc", 'mkdir -p "$HOME/Downloads" && journalctl --user -b --no-pager > "$HOME/Downloads/Thor-Full-Log-$(date +%Y%m%d-%H%M%S).txt"'],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+            def _ui():
+                if ok:
+                    self._rec_on = not was_on
+                    if self._rec_on:
+                        self.btn_rec.setText("Stop")
+                        self.btn_rec.setStyleSheet("background:#DC2626;border-color:#FCA5A5;color:#FFFFFF;")
+                    else:
+                        self.btn_rec.setText("Saved!")
+                        self.btn_rec.setStyleSheet("background:#059669;border-color:#34D399;")
+                        QTimer.singleShot(3000, lambda: (
+                            self.btn_rec.setText("Rec"),
+                            self.btn_rec.setStyleSheet("background:#7F1D1D;border-color:#EF4444;")
+                        ))
+                else:
+                    self.btn_rec.setText("Logged")
+                    QTimer.singleShot(2500, lambda: self.btn_rec.setText("Rec"))
+            QTimer.singleShot(0, _ui)
+        threading.Thread(target=_worker, daemon=True).start()
 
     def _launch_studio(self):
         subprocess.Popen(["/usr/bin/gemmaturbo-studio"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -204,6 +598,8 @@ class BottomDeck(QWidget):
         fan = d.get("fan", {})
         bat = d.get("battery", {})
         mem = d.get("memory", {})
+        br = d.get("brightness", {})
+        vol = d.get("volume", {})
         mode = d.get("mode", "gaming")
         pwr = str(d.get("power_profile", "balanced")).lower()
         if pwr in self._power_modes:
@@ -211,28 +607,60 @@ class BottomDeck(QWidget):
 
         self.m_cpu.setText(f"CPU {th.get('cpu_c', 0)}°C")
         self.m_gpu.setText(f"GPU {th.get('gpu_c', 0)}°C")
-        self.m_fan.setText(f"FAN {fan.get('rpm', 0)} RPM")
+        self.m_fan.setText(f"FAN {fan.get('rpm', 0)}")
         self.m_bat.setText(f"BAT {bat.get('capacity', 0)}% ({bat.get('watts', 0)}W)")
-        self.m_ram.setText(f"RAM {mem.get('available_gb', 0)}G Free")
+        self.m_ram.setText(f"RAM {mem.get('available_gb', 0)}G")
         ip = d.get("tailscale_ip") or "LAN"
         self.m_ip.setText(f"TS {ip}")
 
-        ol = "Ollama ON" if d.get("ollama_active") else "Ollama OFF"
-        self.lbl_status.setText(f"{mode.upper()} · {pwr.upper()} · {ol}")
+        ol = "AI ON" if d.get("ollama_active") else "AI OFF"
+        self.lbl_status.setText(f"{mode.upper()} · {ol}")
 
         self._vulkan_on = bool(d.get("vulkan_enabled"))
-        self.btn_vulkan.setText(f"Adreno Vulkan: {'ON' if self._vulkan_on else 'OFF'}")
+        self.btn_vulkan.setText(f"Vulkan: {'ON' if self._vulkan_on else 'OFF'}")
         self.btn_vulkan.setObjectName("activeBtn" if self._vulkan_on else "")
         self.btn_perf.setText(f"Power: {pwr.title()}")
         self.btn_perf.setObjectName("amberBtn" if pwr == "performance" else ("activeBtn" if pwr == "eco" else ""))
         self.btn_rgb.setText(f"RGB: {d.get('rgb_state', 'off').upper()}")
 
+        self._offline_on = bool(d.get("offline_mode"))
+        self.btn_offline.setText("Air-Gap ON" if self._offline_on else "Air-Gap")
+        self.btn_offline.setObjectName("airgapOn" if self._offline_on else "")
+
         self.btn_work.setObjectName("activeBtn" if mode == "workstation" else "")
         self.btn_accel.setObjectName("amberBtn" if mode == "accelerator" else "")
         self.btn_game.setObjectName("activeBtn" if mode == "gaming" else "")
-        for b in (self.btn_work, self.btn_accel, self.btn_game, self.btn_vulkan, self.btn_perf):
+        for b in (self.btn_work, self.btn_accel, self.btn_game, self.btn_vulkan, self.btn_perf, self.btn_offline):
             b.style().unpolish(b)
             b.style().polish(b)
+
+        # Sync brightness & volume sliders only when user is not dragging them
+        if not any((self._dragging["top"], self._dragging["bottom"], self._dragging["both"])):
+            top_p = int(br.get("top", 100))
+            bot_p = int(br.get("bottom", 100))
+            dual_p = int(br.get("dual", round((top_p + bot_p) / 2)))
+            self.sl_top.blockSignals(True)
+            self.sl_bot.blockSignals(True)
+            self.sl_dual.blockSignals(True)
+            self.sl_top.setValue(top_p)
+            self.sl_bot.setValue(bot_p)
+            self.sl_dual.setValue(dual_p)
+            self.val_top.setText(f"{top_p}%")
+            self.val_bot.setText("OFF" if bot_p == 0 else f"{bot_p}%")
+            self.val_dual.setText(f"{dual_p}%")
+            self.sl_top.blockSignals(False)
+            self.sl_bot.blockSignals(False)
+            self.sl_dual.blockSignals(False)
+
+        if not self._dragging["vol"]:
+            vol_p = int(vol.get("percent", 50))
+            self._muted = bool(vol.get("muted", False))
+            self.sl_vol.blockSignals(True)
+            self.sl_vol.setValue(vol_p)
+            self.sl_vol.blockSignals(False)
+            self._apply_mute_style()
+        else:
+            self._update_quick_bar()
 
 
 def main():

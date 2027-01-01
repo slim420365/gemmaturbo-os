@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Gmail
+Comment=Google Mail (GemmaTurbo OS Web App)
+Exec=/usr/bin/gemmaturbo-browser --app=https://mail.google.com
+Icon=chromium-browser
+Terminal=false
+Categories=Network;Email;
+StartupNotify=true

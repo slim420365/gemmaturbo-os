@@ -45,7 +45,7 @@ def in_gamemode() -> bool:
         os.environ.get("GAMESCOPE_WAYLAND_DISPLAY")
         or os.environ.get("SteamAppId")
         or os.environ.get("STEAM_GAMEPADUI")
-        or Path(f"{os.environ.get('XDG_RUNTIME_DIR', '/run/user/1000')}/armada-bottom-env").exists()
+        or Path(f"{os.environ.get('XDG_RUNTIME_DIR', '/run/user/1000')}/gemmaturbo-bottom-env").exists()
     )
 
 

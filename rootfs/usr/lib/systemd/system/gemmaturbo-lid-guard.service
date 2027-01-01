@@ -1,12 +1,18 @@
 [Unit]
 Description=GemmaTurbo OS AYN Thor Clamshell Headless Accelerator Guard
 After=local-fs.target systemd-tmpfiles-setup.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
 ExecStart=/usr/libexec/gemmaturbo/gemmaturbo-lid-guard
-Restart=always
-RestartSec=2
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
 
 [Install]
 WantedBy=multi-user.target

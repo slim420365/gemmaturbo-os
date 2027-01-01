@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# GemmaTurbo OS v6.0.0 — 100% Offline Air-Gap Privacy Shield
+# Cuts Wi-Fi, wired/WWAN, Tailscale, and enforces a kernel nftables loopback-only
+# egress/ingress lock so ZERO packets can leave the AYN Thor while keeping:
+#   - 127.0.0.1 local Ollama AI + Gemma Studio 100% operational
+#   - Local Steam Offline Mode & local games 100% operational
+#   - Bluetooth controllers & headsets 100% operational
+set -euo pipefail
+
+ACTION="${1:-status}"
+STATE_FILE="/run/gemmaturbo/offline"
+mkdir -p /run/gemmaturbo
+
+case "$ACTION" in
+    on)
+        printf '1\n' > "$STATE_FILE"
+        chmod 0664 "$STATE_FILE" 2>/dev/null || true
+
+        # 1. Stop Tailscale mesh cleanly
+        if command -v tailscale >/dev/null 2>&1; then
+            /usr/bin/tailscale down >/dev/null 2>&1 || true
+        fi
+
+        # 2. Cut Wi-Fi radio & disconnect non-loopback NetworkManager links (leaves Bluetooth untouched!)
+        if command -v nmcli >/dev/null 2>&1; then
+            nmcli radio wifi off >/dev/null 2>&1 || true
+            while IFS=: read -r dev dtype state; do
+                if [[ "$dtype" != "loopback" && "$dtype" != "bridge" && "$state" == "connected" ]]; then
+                    nmcli device disconnect "$dev" >/dev/null 2>&1 || true
+                fi
+            done < <(nmcli -t -f DEVICE,TYPE,STATE device status 2>/dev/null || true)
+        fi
+
+        # 3. Kernel nftables air-gap table: allow loopback ONLY, drop all other input/output/forward
+        if command -v nft >/dev/null 2>&1; then
+            nft delete table inet gemmaturbo_airgap >/dev/null 2>&1 || true
+            nft -f - << 'NFT'
+table inet gemmaturbo_airgap {
+    chain input {
+        type filter hook input priority -10; policy drop;
+        iifname "lo" accept
+    }
+    chain output {
+        type filter hook output priority -10; policy drop;
+        oifname "lo" accept
+    }
+    chain forward {
+        type filter hook forward priority -10; policy drop;
+    }
+}
+NFT
+        fi
+        echo "AIRGAP:ON"
+        ;;
+
+    off)
+        printf '0\n' > "$STATE_FILE"
+        chmod 0664 "$STATE_FILE" 2>/dev/null || true
+
+        # 1. Remove kernel nftables air-gap table
+        if command -v nft >/dev/null 2>&1; then
+            nft delete table inet gemmaturbo_airgap >/dev/null 2>&1 || true
+        fi
+
+        # 2. Re-enable Wi-Fi radio
+        if command -v nmcli >/dev/null 2>&1; then
+            nmcli radio wifi on >/dev/null 2>&1 || true
+        fi
+        echo "AIRGAP:OFF"
+        ;;
+
+    status)
+        if [[ -f "$STATE_FILE" && "$(cat "$STATE_FILE" 2>/dev/null)" == "1" ]]; then
+            echo "AIRGAP:ON"
+        else
+            echo "AIRGAP:OFF"
+        fi
+        ;;
+
+    *)
+        echo "Usage: gemmaturbo-privacy-shield {on|off|status}" >&2
+        exit 2
+        ;;
+esac

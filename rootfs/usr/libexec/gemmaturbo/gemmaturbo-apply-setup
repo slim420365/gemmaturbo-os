@@ -1,53 +1,133 @@
 #!/usr/bin/env bash
-# GemmaTurbo OS v5.1.0 — Privileged First-Boot / Upgrade Setup Applier (UID 1000 safe rename + wheel)
+# GemmaTurbo OS v6.0.0 — Hardened Privileged First-Boot / Upgrade Setup Applier
+# - Reads password safely from stdin (supports ALL uppercase, lowercase, digits & symbols)
+# - Blocks reserved system usernames and sanitizes GECOS full name
+# - Handles live UID 1000 rename cleanly via boot-time one-shot service (0600 env file)
 set -euo pipefail
+umask 077
 
 ACTION="${1:-}"
 shift || true
 
+is_reserved_user() {
+    case "$1" in
+        root|bin|daemon|adm|lp|sync|shutdown|halt|mail|operator|games|ftp|nobody|wheel|sddm|dbus|polkitd|tss|sshd|systemd-*)
+            return 0 ;;
+        *)
+            return 1 ;;
+    esac
+}
+
 case "$ACTION" in
     account)
         NEW_USER="${1:-}"
-        FULL_NAME="${2:-}"
-        NEW_PASS="${3:-}"
-        if [[ -z "$NEW_USER" || ! "$NEW_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
-            echo "Invalid username: $NEW_USER" >&2
+        RAW_FULL_NAME="${2:-}"
+        # Strip colons and control characters to prevent /etc/passwd GECOS injection
+        FULL_NAME="$(printf '%s' "$RAW_FULL_NAME" | tr -d ':\r\n\000-\037' | cut -c1-80)"
+        NEW_PASS=""
+        if [[ $# -ge 3 && -n "${3:-}" ]]; then
+            NEW_PASS="${3}"
+        elif [[ ! -t 0 ]]; then
+            IFS= read -r NEW_PASS || true
+        fi
+
+        if [[ -z "$NEW_USER" || ! "$NEW_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || is_reserved_user "$NEW_USER"; then
+            echo "Invalid or reserved Linux username: $NEW_USER" >&2
             exit 2
         fi
+
         CUR_USER="$(getent passwd 1000 | cut -d: -f1)"
         CUR_HOME="$(getent passwd 1000 | cut -d: -f6)"
-        if [[ "$NEW_USER" != "$CUR_USER" ]]; then
-            NEW_HOME="/var/home/${NEW_USER}"
-            # Rename group + user in place on UID 1000 and move home cleanly
-            groupmod -n "$NEW_USER" "$CUR_USER" 2>/dev/null || true
-            usermod -l "$NEW_USER" -d "$NEW_HOME" -m "$CUR_USER" 2>/dev/null || usermod -l "$NEW_USER" "$CUR_USER"
-            # Maintain /var/home/armada compatibility symlink for upstream Armada hooks
-            if [[ "$CUR_HOME" == "/var/home/armada" && ! -e "/var/home/armada" ]]; then
-                ln -s "$NEW_HOME" /var/home/armada
-            fi
+        if [[ -z "$CUR_USER" ]] || is_reserved_user "$CUR_USER"; then
+            echo "Refusing to modify missing or system UID 1000 account" >&2
+            exit 2
+        fi
+        PENDING_RENAME=0
+
+        if [[ -n "$NEW_PASS" ]]; then
+            printf '%s:%s\n' "$CUR_USER" "$NEW_PASS" | chpasswd
         fi
         if [[ -n "$FULL_NAME" ]]; then
-            usermod -c "$FULL_NAME" "$NEW_USER" || true
+            usermod -c "$FULL_NAME" "$CUR_USER" || true
         fi
-        usermod -aG wheel "$NEW_USER" || true
-        if [[ -n "$NEW_PASS" ]]; then
-            printf '%s:%s\n' "$NEW_USER" "$NEW_PASS" | chpasswd
+        usermod -aG wheel "$CUR_USER" || true
+
+        if [[ "$NEW_USER" != "$CUR_USER" ]]; then
+            NEW_HOME="/var/home/${NEW_USER}"
+            if ! pgrep -u 1000 >/dev/null 2>&1; then
+                groupmod -n "$NEW_USER" "$CUR_USER" 2>/dev/null || true
+                usermod -l "$NEW_USER" -d "$NEW_HOME" -m "$CUR_USER" 2>/dev/null || usermod -l "$NEW_USER" "$CUR_USER"
+                TARGET_USER="$NEW_USER"
+            else
+                PENDING_RENAME=1
+                TARGET_USER="$NEW_USER"
+                mkdir -p /etc/gemmaturbo /etc/systemd/system
+                cat > /etc/gemmaturbo/pending-rename.env << EOF
+OLD_USER=${CUR_USER}
+NEW_USER=${NEW_USER}
+OLD_HOME=${CUR_HOME}
+NEW_HOME=${NEW_HOME}
+EOF
+                chmod 0600 /etc/gemmaturbo/pending-rename.env
+                cat > /etc/systemd/system/gemmaturbo-pending-user-rename.service << 'UNIT'
+[Unit]
+Description=GemmaTurbo OS Deferred UID 1000 Account Rename
+After=local-fs.target
+RequiresMountsFor=/var/home
+Before=sddm.service systemd-user-sessions.service gemmaturbo-user-sync.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/gemmaturbo/gemmaturbo-apply-setup finish-rename
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+                chmod 0644 /etc/systemd/system/gemmaturbo-pending-user-rename.service
+                systemctl enable gemmaturbo-pending-user-rename.service 2>/dev/null || true
+            fi
+        else
+            TARGET_USER="$CUR_USER"
         fi
-        # Update SDDM autologin & Armada MTP user override
-        mkdir -p /etc/sddm.conf.d /etc/systemd/system/armada-mtp.service.d
+
+        mkdir -p /etc/sddm.conf.d
         cat > /etc/sddm.conf.d/zz-gemmaturbo-user.conf << EOF
 [Autologin]
-User=${NEW_USER}
+User=${TARGET_USER}
 EOF
-        cat > /etc/systemd/system/armada-mtp.service.d/10-gemmaturbo-user.conf << EOF
-[Service]
-User=${NEW_USER}
-EOF
+        chmod 0644 /etc/sddm.conf.d/zz-gemmaturbo-user.conf
         systemctl daemon-reload || true
-        echo "OK:$NEW_USER"
+        if [[ "$PENDING_RENAME" -eq 1 ]]; then
+            echo "OK:${TARGET_USER}:PENDING_RENAME"
+        else
+            echo "OK:${TARGET_USER}"
+        fi
         ;;
+
+    finish-rename)
+        [[ -f /etc/gemmaturbo/pending-rename.env ]] || exit 0
+        # shellcheck disable=SC1091
+        source /etc/gemmaturbo/pending-rename.env
+        if [[ -z "${NEW_USER:-}" || ! "$NEW_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || is_reserved_user "$NEW_USER"; then
+            rm -f /etc/gemmaturbo/pending-rename.env
+            exit 2
+        fi
+        if [[ "${NEW_HOME:-}" != "/var/home/${NEW_USER}" ]]; then
+            rm -f /etc/gemmaturbo/pending-rename.env
+            exit 2
+        fi
+        CUR_USER="$(getent passwd 1000 | cut -d: -f1 || true)"
+        if [[ -n "$CUR_USER" && "$CUR_USER" != "$NEW_USER" ]] && ! is_reserved_user "$CUR_USER"; then
+            groupmod -n "$NEW_USER" "$CUR_USER" 2>/dev/null || true
+            usermod -l "$NEW_USER" -d "$NEW_HOME" -m "$CUR_USER" 2>/dev/null || usermod -l "$NEW_USER" "$CUR_USER"
+        fi
+        rm -f /etc/gemmaturbo/pending-rename.env
+        systemctl disable gemmaturbo-pending-user-rename.service 2>/dev/null || true
+        rm -f /etc/systemd/system/gemmaturbo-pending-user-rename.service
+        ;;
+
     *)
-        echo "Usage: gemmaturbo-apply-setup account <username> <full_name> <password>" >&2
+        echo "Usage: gemmaturbo-apply-setup account <username> <full_name> (password via stdin)" >&2
         exit 2
         ;;
 esac

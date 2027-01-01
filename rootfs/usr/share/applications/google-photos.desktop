@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Google Photos
+Comment=Google Photos Library (GemmaTurbo OS Web App)
+Exec=/usr/bin/gemmaturbo-browser --app=https://photos.google.com
+Icon=chromium-browser
+Terminal=false
+Categories=Network;Graphics;
+StartupNotify=true

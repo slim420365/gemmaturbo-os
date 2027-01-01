@@ -313,7 +313,7 @@ def _collect_system_snapshot() -> dict[str, Any]:
         "version": _APP_VERSION,
         "generated_at": _now_iso(),
     }
-    # Check local install log if present (Armada OS one-click installer)
+    # Check local install log if present (GemmaTurbo OS one-click installer)
     inst_log = get_log_dir() / "install-gemmaturbo-os.log"
     if inst_log.is_file():
         snap["install_log_tail"] = redact_secrets(inst_log.read_text(encoding="utf-8", errors="ignore")[-4000:])

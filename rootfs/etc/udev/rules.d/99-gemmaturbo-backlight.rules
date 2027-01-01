@@ -1,0 +1,2 @@
+# GemmaTurbo OS v6.1.0 — Instant passwordless backlight control for AYN Thor dual OLEDs
+ACTION=="add", SUBSYSTEM=="backlight", TAG+="uaccess", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod 0664 /sys/class/backlight/%k/brightness"

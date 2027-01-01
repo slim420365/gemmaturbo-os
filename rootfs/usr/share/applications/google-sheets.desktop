@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Google Sheets
+Comment=Google Sheets Spreadsheets (GemmaTurbo OS Web App)
+Exec=/usr/bin/gemmaturbo-browser --app=https://sheets.google.com
+Icon=chromium-browser
+Terminal=false
+Categories=Network;Office;
+StartupNotify=true

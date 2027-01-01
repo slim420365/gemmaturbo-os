@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Gemini
+Comment=Google Gemini AI Assistant (GemmaTurbo OS Web App)
+Exec=/usr/bin/gemmaturbo-browser --app=https://gemini.google.com
+Icon=chromium-browser
+Terminal=false
+Categories=Network;Utility;
+StartupNotify=true

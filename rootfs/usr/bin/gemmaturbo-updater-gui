@@ -1,57 +1,65 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS v5.2.0 — Native System Updater (Armada / Bazzite-style All-in-One Updater).
-Updates bootc OS image, Flatpaks, Decky/themes user sync, Gemma Suite/Mesh nodes, and optional Ollama models.
+GemmaTurbo OS v6.1.0 — Native All-in-One System Updater (Independent Atomic bootc).
+Handles:
+  1. Atomic bootc OS image upgrade (or automatic switch to native GemmaTurbo OS)
+  2. Decky Plugins (CSS Loader, Animation Changer, GemmaTurbo Control), CSS Themes & Boot/Suspend Movies
+  3. Flatpak Apps & Runtimes
+  4. Live Gemma Suite Release Check + Tailscale Mesh Node Health Probe (:8420 / :8787)
+  5. Optional Local Ollama Gemma Model Refresh + live service reload
 """
 import json
-import os
 import subprocess
 import sys
 import urllib.request
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel,
     QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget
 )
 
+BOOTC_IMAGE = "ghcr.io/slim420365/gemmaturbo-os:latest"
 ICON_PATH = "/usr/share/icons/hicolor/256x256/apps/gemmaturbo-studio.png"
-
 STYLE = """
 QWidget { background:#0B0F17; color:#E6EDF7; font-family:'Noto Sans',sans-serif; }
 QFrame#card { background:#131B2A; border:1px solid #23324D; border-radius:12px; }
 QLabel#h1 { font-size:20px; font-weight:700; color:#38BDF8; }
 QLabel#sub { font-size:12px; color:#94A3B8; }
 QCheckBox { font-size:13px; spacing:8px; padding:3px 0; }
-QPlainTextEdit {
-    background:#070B12; color:#CBD5E1; border:1px solid #1E293B;
-    border-radius:8px; font-family:monospace; font-size:11px; padding:6px;
-}
-QProgressBar {
-    background:#1E293B; border:none; border-radius:6px; height:10px; text-align:center;
-}
+QPlainTextEdit { background:#070B12; color:#CBD5E1; border:1px solid #1E293B; border-radius:8px; font-family:monospace; font-size:11px; padding:6px; }
+QProgressBar { background:#1E293B; border:none; border-radius:6px; height:10px; }
 QProgressBar::chunk { background:#0EA5E9; border-radius:6px; }
-QPushButton {
-    background:#1B263B; color:#F1F5F9; border:1px solid #334155;
-    border-radius:8px; padding:10px 16px; font-size:13px; font-weight:600;
-}
+QPushButton { background:#1B263B; color:#F1F5F9; border:1px solid #334155; border-radius:8px; padding:10px 16px; font-size:13px; font-weight:600; }
 QPushButton#primary { background:#0EA5E9; color:#06101B; border:1px solid #38BDF8; }
 QPushButton#reboot { background:#059669; color:#ECFDF5; border:1px solid #34D399; }
-QPushButton:disabled { opacity:0.45; }
 """
 
 
 def get_os_version() -> str:
     p = Path("/usr/lib/gemmaturbo/version")
-    return p.read_text(encoding="utf-8").strip() if p.exists() else "5.2.0"
+    return p.read_text(encoding="utf-8").strip() if p.exists() else "6.1.0"
+
+
+def _probe_peer_health(ip: str) -> str:
+    for port in (8420, 8787):
+        try:
+            req = urllib.request.Request(f"http://{ip}:{port}/api/health", headers={"User-Agent": f"GemmaTurbo-Updater/{get_os_version()}"})
+            with urllib.request.urlopen(req, timeout=2.5) as r:
+                d = json.loads(r.read().decode("utf-8", "ignore") or "{}")
+                ver = d.get("version") or d.get("studio_version") or "online"
+                return f"ONLINE (:{port}, v{ver})"
+        except Exception:
+            continue
+    return "no Studio listener"
 
 
 class UpdateWorker(QThread):
     log = Signal(str)
     progress = Signal(int)
-    finished_all = Signal(bool, bool)  # (ok, reboot_needed)
+    finished_all = Signal(bool, bool)
 
     def __init__(self, opts: dict):
         super().__init__()
@@ -59,117 +67,102 @@ class UpdateWorker(QThread):
 
     def _stream(self, label: str, cmd: list[str]) -> tuple[int, str]:
         self.log.emit(f"\n=== {label} ===")
-        out_lines = []
+        lines = []
         try:
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-            )
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
             assert proc.stdout is not None
             for line in proc.stdout:
                 s = line.rstrip()
                 if s:
-                    out_lines.append(s)
+                    lines.append(s)
                     self.log.emit(s)
-            rc = proc.wait()
-            return rc, "\n".join(out_lines)
+            return proc.wait(), "\n".join(lines)
         except Exception as exc:
             self.log.emit(f"[ERROR] {exc}")
             return 1, str(exc)
 
+    def _is_on_gemmaturbo_bootc(self) -> bool:
+        try:
+            r = subprocess.run(["sudo", "-n", "/usr/bin/bootc", "status"], capture_output=True, text=True, timeout=15, check=False)
+            return "gemmaturbo-os" in (r.stdout or "").lower()
+        except Exception:
+            return True
+
     def run(self):
         reboot_needed = False
         all_ok = True
-        steps = []
-        if self.opts.get("bootc"):
-            steps.append("bootc")
-        if self.opts.get("flatpak"):
-            steps.append("flatpak")
-        if self.opts.get("sync"):
-            steps.append("sync")
-        if self.opts.get("mesh"):
-            steps.append("mesh")
-        if self.opts.get("models"):
-            steps.append("models")
-
+        steps = [k for k in ("bootc", "sync", "flatpak", "mesh", "models") if self.opts.get(k)]
         total = max(len(steps), 1)
-        done = 0
-
-        for step in steps:
+        for idx, step in enumerate(steps, 1):
             if step == "bootc":
-                rc, out = self._stream(
-                    "1. GemmaTurbo OS System Image (bootc upgrade)",
-                    ["sudo", "-n", "/usr/bin/bootc", "upgrade"],
-                )
+                if self._is_on_gemmaturbo_bootc():
+                    rc, out = self._stream("1. GemmaTurbo OS System Image (bootc upgrade)", ["sudo", "-n", "/usr/bin/bootc", "upgrade"])
+                else:
+                    rc, out = self._stream(
+                        f"1. Switching to GemmaTurbo OS ({BOOTC_IMAGE})",
+                        ["sudo", "-n", "/usr/bin/bootc", "switch", BOOTC_IMAGE],
+                    )
                 if rc != 0:
                     all_ok = False
-                elif any(k in out.lower() for k in ("queued for next boot", "staged", "fetching", "pulling")):
-                    if "no changes" not in out.lower():
-                        reboot_needed = True
-
-            elif step == "flatpak":
-                rc, _ = self._stream(
-                    "2. Flatpak Apps & Runtimes",
-                    ["flatpak", "update", "-y", "--noninteractive"],
-                )
-                if rc != 0:
-                    self.log.emit("[WARN] Flatpak update returned non-zero (continuing).")
-
+                elif any(k in out.lower() for k in ("queued for next boot", "staged", "fetching", "pulling", "writing")) and "no changes" not in out.lower():
+                    reboot_needed = True
             elif step == "sync":
                 rc, _ = self._stream(
-                    "3. Decky Themes, Boot Movies & User Sync",
-                    ["sudo", "-n", "/usr/libexec/gemmaturbo/gemmaturbo-user-sync"],
+                    "2. Decky Plugins (CSS Loader & Animation Changer), Themes & Boot/Suspend Movies",
+                    ["sudo", "-n", "/usr/libexec/gemmaturbo/gemmaturbo-user-sync", "--online"],
                 )
                 if rc != 0:
                     all_ok = False
-
+                # Reload Decky Loader & user services so changes apply immediately
+                subprocess.run(["sudo", "-n", "/usr/bin/systemctl", "restart", "plugin_loader.service"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                subprocess.run(["systemctl", "--user", "daemon-reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                subprocess.run(["systemctl", "--user", "try-restart", "gemma-studio.service", "gemmaturbo-bottom-deck-gamemode.service"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                self.log.emit("Reloaded Decky Loader, Gemma Studio & Bottom AI Deck services.")
+            elif step == "flatpak":
+                self._stream("3. Flatpak Apps & Runtimes", ["flatpak", "update", "-y", "--noninteractive"])
             elif step == "mesh":
-                self.log.emit("\n=== 4. Gemma Suite & Mesh Node Check ===")
+                self.log.emit("\n=== 4. Gemma Suite Release & Tailscale Mesh Nodes ===")
+                ver_now = get_os_version()
                 try:
                     req = urllib.request.Request(
-                        "https://raw.githubusercontent.com/slim420365/gemma-suite/main/gemma-suite-release.json",
-                        headers={"User-Agent": "GemmaTurbo-Updater/5.2.0"},
+                        "https://raw.githubusercontent.com/slim420365/gemma-suite/main/suite-versions.json",
+                        headers={"User-Agent": f"GemmaTurbo-Updater/{ver_now}"},
                     )
-                    rel = json.loads(urllib.request.urlopen(req, timeout=10).read().decode())
+                    rel = json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8"))
                     self.log.emit(
-                        f"Latest Gemma Suite: v{rel.get('version', '?')} | "
-                        f"GemmaTurbo OS: v{rel.get('gemmaturbo_os_version', '?')}"
+                        f"Installed OS: v{ver_now} | Latest OS: v{rel.get('os_version', '?')} | "
+                        f"Studio: v{rel.get('studio_version', '?')} | Bench: v{rel.get('bench_version', '?')}"
                     )
                 except Exception as exc:
-                    self.log.emit(f"[WARN] Could not reach GitHub release manifest: {exc}")
-
-                # Check local Gemma Studio & Tailscale peers
-                ts = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, check=False)
-                if ts.returncode == 0 and ts.stdout.strip():
-                    try:
-                        peers = json.loads(ts.stdout).get("Peer", {})
-                        online = [p.get("HostName", "node") for p in peers.values() if p.get("Online")]
-                        self.log.emit(f"Online Tailscale Mesh peers: {', '.join(online) if online else 'None online'}")
-                    except Exception:
-                        pass
-
+                    self.log.emit(f"[WARN] Could not reach suite-versions.json: {exc}")
+                try:
+                    ts = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=6, check=False)
+                    if ts.returncode == 0 and ts.stdout.strip():
+                        tdata = json.loads(ts.stdout)
+                        peers = (tdata.get("Peer") or {}).values()
+                        found = 0
+                        for peer in peers:
+                            if not peer.get("Online"):
+                                continue
+                            ips = peer.get("TailscaleIPs") or []
+                            ip4 = next((x for x in ips if "." in x), "")
+                            if not ip4:
+                                continue
+                            found += 1
+                            host = peer.get("HostName") or ip4
+                            self.log.emit(f"  Mesh Peer {host} ({ip4}): {_probe_peer_health(ip4)}")
+                        if found == 0:
+                            self.log.emit("  No online Tailscale peers detected right now.")
+                except Exception as exc:
+                    self.log.emit(f"  [INFO] Tailscale peer check skipped: {exc}")
             elif step == "models":
                 self.log.emit("\n=== 5. Refreshing Local Ollama Gemma Models ===")
                 lst = subprocess.run(["ollama", "list"], capture_output=True, text=True, check=False)
-                models = [
-                    line.split()[0]
-                    for line in lst.stdout.splitlines()[1:]
-                    if line.strip() and "gemma" in line.lower()
-                ]
-                if not models:
-                    self.log.emit("No local Gemma models installed yet.")
-                for m in models:
-                    self._stream(f"Updating model: {m}", ["ollama", "pull", m])
-
-            done += 1
-            self.progress.emit(int((done / total) * 100))
-
-        self.log.emit("\n=== Update Complete ===")
-        if reboot_needed:
-            self.log.emit("A new GemmaTurbo OS image is staged! Tap 'Reboot Now to Apply' to boot into it.")
+                for line in lst.stdout.splitlines()[1:]:
+                    if line.strip() and "gemma" in line.lower():
+                        self._stream(f"Updating {line.split()[0]}", ["ollama", "pull", line.split()[0]])
+            self.progress.emit(int((idx / total) * 100))
+        self.log.emit("\n=== Update Complete ===" + (" Reboot to activate new OS image." if reboot_needed else " System is up to date."))
         self.finished_all.emit(all_ok, reboot_needed)
 
 
@@ -180,43 +173,32 @@ class UpdaterWindow(QWidget):
         if Path(ICON_PATH).exists():
             self.setWindowIcon(QIcon(ICON_PATH))
         self.setStyleSheet(STYLE)
-        self.resize(760, 540)
-
+        self.resize(780, 560)
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 14, 16, 14)
-        root.setSpacing(10)
-
         hdr = QLabel(f"GemmaTurbo OS v{get_os_version()} — System Updater")
         hdr.setObjectName("h1")
-        sub = QLabel("One-tap system, Flatpak, Decky themes, and Gemma Mesh updater.")
+        sub = QLabel("All-in-one OS image, Decky plugins, CSS themes, boot/suspend animations, Flatpaks & mesh updater.")
         sub.setObjectName("sub")
         root.addWidget(hdr)
         root.addWidget(sub)
-
         card = QFrame()
         card.setObjectName("card")
         cl = QVBoxLayout(card)
-        cl.setContentsMargins(12, 10, 12, 10)
-        self.chk_bootc = QCheckBox("GemmaTurbo OS System Image (bootc upgrade)")
+        self.chk_bootc = QCheckBox("GemmaTurbo OS System Image (bootc upgrade / auto-switch)")
+        self.chk_sync = QCheckBox("Decky Plugins (CSS Loader & Animation Changer), Themes & Boot/Suspend Movies")
         self.chk_flatpak = QCheckBox("Flatpak Apps & Runtimes")
-        self.chk_sync = QCheckBox("Decky Themes, Boot Animations & User Sync")
-        self.chk_mesh = QCheckBox("Check Gemma Suite Release & Tailscale Mesh Nodes")
+        self.chk_mesh = QCheckBox("Check Gemma Suite Releases & Probe Tailscale Mesh Nodes")
         self.chk_models = QCheckBox("Refresh Installed Local Ollama Gemma Models (slower)")
-        for cb in (self.chk_bootc, self.chk_flatpak, self.chk_sync, self.chk_mesh):
+        for cb in (self.chk_bootc, self.chk_sync, self.chk_flatpak, self.chk_mesh):
             cb.setChecked(True)
-        for cb in (self.chk_bootc, self.chk_flatpak, self.chk_sync, self.chk_mesh, self.chk_models):
+        for cb in (self.chk_bootc, self.chk_sync, self.chk_flatpak, self.chk_mesh, self.chk_models):
             cl.addWidget(cb)
         root.addWidget(card)
-
         self.bar = QProgressBar()
-        self.bar.setValue(0)
         root.addWidget(self.bar)
-
         self.logs = QPlainTextEdit()
         self.logs.setReadOnly(True)
-        self.logs.setPlaceholderText("Tap 'Update Everything' to check for and install all GemmaTurbo OS updates…")
         root.addWidget(self.logs, 1)
-
         btns = QHBoxLayout()
         self.btn_run = QPushButton("Update Everything")
         self.btn_run.setObjectName("primary")
@@ -224,49 +206,35 @@ class UpdaterWindow(QWidget):
         self.btn_reboot.setObjectName("reboot")
         self.btn_reboot.setEnabled(False)
         self.btn_close = QPushButton("Close")
-
-        self.btn_run.clicked.connect(self._start_update)
-        self.btn_reboot.clicked.connect(self._reboot_now)
+        self.btn_run.clicked.connect(self._start)
+        self.btn_reboot.clicked.connect(lambda: subprocess.Popen(["sudo", "-n", "/usr/bin/systemctl", "reboot"]))
         self.btn_close.clicked.connect(self.close)
-
         btns.addWidget(self.btn_run)
         btns.addWidget(self.btn_reboot)
         btns.addStretch()
         btns.addWidget(self.btn_close)
         root.addLayout(btns)
 
-    def _start_update(self):
+    def _start(self):
         self.btn_run.setEnabled(False)
         self.btn_reboot.setEnabled(False)
         self.bar.setValue(5)
         self.logs.clear()
-        opts = {
+        self._w = UpdateWorker({
             "bootc": self.chk_bootc.isChecked(),
-            "flatpak": self.chk_flatpak.isChecked(),
             "sync": self.chk_sync.isChecked(),
+            "flatpak": self.chk_flatpak.isChecked(),
             "mesh": self.chk_mesh.isChecked(),
             "models": self.chk_models.isChecked(),
-        }
-        self._worker = UpdateWorker(opts)
-        self._worker.log.connect(self.logs.appendPlainText)
-        self._worker.progress.connect(self.bar.setValue)
-        self._worker.finished_all.connect(self._on_done)
-        self._worker.start()
-
-    def _on_done(self, ok: bool, reboot_needed: bool):
-        self.btn_run.setEnabled(True)
-        self.btn_reboot.setEnabled(reboot_needed)
-        if not ok:
-            self.logs.appendPlainText("\n[NOTICE] One or more steps reported warnings — review log above.")
-
-    def _reboot_now(self):
-        subprocess.Popen(["sudo", "-n", "/usr/bin/systemctl", "reboot"])
+        })
+        self._w.log.connect(self.logs.appendPlainText)
+        self._w.progress.connect(self.bar.setValue)
+        self._w.finished_all.connect(lambda _ok, rb: (self.btn_run.setEnabled(True), self.btn_reboot.setEnabled(rb)))
+        self._w.start()
 
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("GemmaTurbo System Updater")
-    app.setDesktopFileName("gemmaturbo-updater")
     w = UpdaterWindow()
     w.show()
     return app.exec()

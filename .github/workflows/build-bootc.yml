@@ -5,11 +5,31 @@ on:
     branches: [main]
     paths:
       - "Containerfile"
+      - "VERSION"
+      - "suite-versions.json"
       - "rootfs/**"
+      - "mesh-node/**"
       - ".github/workflows/build-bootc.yml"
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
+    inputs:
+      base_image:
+        description: "Optional ARM64 bootc base image (default: quay.io/fedora/fedora-bootc:42)"
+        required: false
+        default: ""
+      thor_kernel_repo:
+        description: "Optional open-source SM8550 kernel .repo URL or copr:owner/repo"
+        required: false
+        default: ""
+      thor_kernel_pkg:
+        description: "Optional kernel package name when thor_kernel_repo is set"
+        required: false
+        default: "kernel-sm8550-thor"
+      thor_dtb_url:
+        description: "Optional HTTPS URL to open-source qcs8550-ayn-thor.dtb"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -20,7 +40,89 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  preflight-gates:
+    name: Pre-Flight CI Gates (Single-Source Version, Syntax, URLs & Hygiene)
+    runs-on: ubuntu-latest
+    outputs:
+      os_version: ${{ steps.ver.outputs.os_version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve OS version from single-source suite-versions.json
+        id: ver
+        run: |
+          OS_VER="$(python3 -c 'import json, pathlib; p=pathlib.Path("suite-versions.json"); d=json.loads(p.read_text()) if p.exists() else {}; print(d.get("os_version") or d.get("gemmaturbo_os") or pathlib.Path("VERSION").read_text().strip())')"
+          echo "os_version=${OS_VER}" >> "$GITHUB_OUTPUT"
+          echo "Resolved single-source OS_VER=${OS_VER}"
+
+      - name: Gate 1 — Python syntax check (py_compile)
+        run: |
+          python3 - << 'EOF'
+          import py_compile, pathlib
+          checked = 0
+          for r in (pathlib.Path("rootfs"), pathlib.Path("mesh-node")):
+              if not r.exists(): continue
+              for p in sorted(r.rglob("*")):
+                  if not p.is_file(): continue
+                  first = p.read_text(encoding="utf-8", errors="ignore").splitlines()[:1]
+                  is_py = p.suffix == ".py" or (p.parent.name in ("bin", "gemmaturbo") and first and "python" in first[0])
+                  if is_py:
+                      py_compile.compile(str(p), doraise=True)
+                      checked += 1
+          print(f"[PASS] py_compile verified {checked} Python files.")
+          EOF
+
+      - name: Gate 2 — Shell script syntax check (bash -n)
+        run: |
+          found=0
+          while IFS= read -r -d '' shf; do
+            bash -n "$shf"
+            found=$((found + 1))
+          done < <(find . -maxdepth 5 -name '*.sh' -print0)
+          echo "[PASS] bash -n verified $found shell scripts."
+
+      - name: Gate 3 — Containerfile upstream URL reachability check
+        run: |
+          python3 - << 'EOF'
+          import re, pathlib, urllib.request, urllib.error
+          cf = pathlib.Path("Containerfile").read_text(encoding="utf-8")
+          for u in sorted(set(re.findall(r'https://[^"\s\'\\)]+', cf))):
+              if "$" in u or "ghcr.io" in u: continue
+              try:
+                  req = urllib.request.Request(u, method="HEAD", headers={"User-Agent": "GemmaTurbo-Preflight/6.1.0"})
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      print(f"[PASS] HTTP {resp.status} -> {u}")
+              except urllib.error.HTTPError as e:
+                  if e.code in (403, 405):
+                      req2 = urllib.request.Request(u, method="GET", headers={"User-Agent": "GemmaTurbo-Preflight/6.1.0", "Range": "bytes=0-0"})
+                      with urllib.request.urlopen(req2, timeout=15) as resp2:
+                          print(f"[PASS] HTTP {resp2.status} (GET) -> {u}")
+                  else:
+                      raise
+          EOF
+
+      - name: Gate 4 — Single-source version sync, permissions & hygiene
+        run: |
+          python3 - << 'EOF'
+          import json, os, pathlib
+          sv = json.loads(pathlib.Path("suite-versions.json").read_text(encoding="utf-8"))
+          ver = pathlib.Path("VERSION").read_text(encoding="utf-8").strip()
+          sv_ver = sv.get("os_version") or sv.get("gemmaturbo_os")
+          assert sv_ver == ver, f"suite-versions.json ({sv_ver}) != VERSION ({ver})"
+          assert ver in pathlib.Path("Containerfile").read_text(encoding="utf-8"), "VERSION missing from Containerfile"
+          for bad in ("__pycache__", "Gemma-Active-Theme", "Owner-Playbook", "Blueprint", "Counterpart"):
+              hits = [str(p) for p in pathlib.Path(".").rglob(f"*{bad}*") if ".git" not in p.parts]
+              assert not hits, f"Forbidden artifact: {hits}"
+          for must_exec in ("Install-GemmaTurbo-OS.sh", "rootfs/usr/bin/gemmaturbo-bottom-deck", "rootfs/usr/bin/gemmaturbo-updater-gui", "rootfs/usr/bin/gemmaturbo-power", "rootfs/usr/bin/gemmaturbo-run-bottom"):
+              p = pathlib.Path(must_exec)
+              if p.exists(): assert os.access(p, os.X_OK), f"Missing +x on {must_exec}"
+          print(f"[PASS] Single-source version {ver}, permissions & hygiene verified.")
+          EOF
+
   build-arm64-bootc:
+    name: Build GemmaTurbo OS ARM64 bootc image
+    needs: preflight-gates
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout repository
@@ -41,16 +143,20 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | podman login ${{ env.REGISTRY }} -u ${{ github.actor }} --password-stdin
 
       - name: Build GemmaTurbo OS ARM64 bootc image
+        env:
+          OS_VER: ${{ needs.preflight-gates.outputs.os_version }}
+          BASE_IMAGE: ${{ inputs.base_image || vars.BASE_IMAGE || 'quay.io/fedora/fedora-bootc:42' }}
+          THOR_KERNEL_REPO: ${{ inputs.thor_kernel_repo || vars.THOR_KERNEL_REPO || '' }}
+          THOR_KERNEL_PKG: ${{ inputs.thor_kernel_pkg || vars.THOR_KERNEL_PKG || 'kernel-sm8550-thor' }}
+          THOR_DTB_URL: ${{ inputs.thor_dtb_url || vars.THOR_DTB_URL || '' }}
         run: |
           IMAGE_LOWER="$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')"
           echo "IMAGE_LOWER=${IMAGE_LOWER}" >> "$GITHUB_ENV"
-          podman build \
-            --platform linux/arm64 \
-            --tag "${IMAGE_LOWER}:latest" \
-            --tag "${IMAGE_LOWER}:v5.2.0" \
-            -f Containerfile .
+          podman build             --platform linux/arm64             --build-arg "THOR_KERNEL_REPO=${THOR_KERNEL_REPO}"             --build-arg "THOR_KERNEL_PKG=${THOR_KERNEL_PKG}"             --build-arg "THOR_DTB_URL=${THOR_DTB_URL}"             --tag "${IMAGE_LOWER}:latest"             --tag "${IMAGE_LOWER}:v${OS_VER}"             -f Containerfile .
 
       - name: Push to GHCR
+        env:
+          OS_VER: ${{ needs.preflight-gates.outputs.os_version }}
         run: |
           podman push "${IMAGE_LOWER}:latest"
-          podman push "${IMAGE_LOWER}:v5.2.0"
+          podman push "${IMAGE_LOWER}:v${OS_VER}"

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# GemmaTurbo OS v5.8.0 — Hardware-Accelerated ARM64 Chromium Wrapper (AYN Thor Adreno 740)
+BIN="$(command -v chromium-browser || command -v chromium || true)"
+if [[ -z "$BIN" ]]; then
+    echo "Chromium is not installed." >&2
+    exit 1
+fi
+exec "$BIN" \
+    --ozone-platform-hint=auto \
+    --enable-features=UseOzonePlatform,WaylandWindowDecorations \
+    --enable-gpu-rasterization \
+    --enable-zero-copy \
+    --disable-features=MediaRouter \
+    "$@"

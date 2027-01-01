@@ -1,0 +1,2 @@
+# GemmaTurbo OS v5.7.0 — Low-Latency Flash Storage I/O Scheduler (UFS / microSD / NVMe)
+ACTION=="add|change", KERNEL=="sd[a-z]|mmcblk[0-9]|nvme[0-9]n[0-9]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none"

@@ -1,14 +1,8 @@
-# GemmaTurbo OS v5.1.0 (AYN Thor Native `bootc` Edition)
+# GemmaTurbo OS v5.8.0 — AYN Thor Gaming + AI Max-Performance Edition
 
-Native ARM64 `bootc` OS image layered directly on top of Armada OS (`ghcr.io/armada-os/armada:beta`) and synced with **Gemma Suite v12.5.0**.
+Purpose-built exclusively for the **AYN Thor (Snapdragon 8 Gen 2 / Adreno 740 / Dual OLED)** and synced with **Gemma Suite v12.12.0**.
 
-## What's New in v5.1.0
-- **Omnipresent Bottom AI Deck (`DSI-1`)**: Auto-starts at boot and stays always-on in both Steam Game Mode (`armada-run-bottom`) and Plasma Desktop Mode whether or not Gemma Studio is running.
-- **Working Live Hardware Controls**: Atomic Adreno 740 Vulkan toggle (`OLLAMA_VULKAN=1/0`), passwordless `armada-power` Eco/Balanced/Performance switching via `/etc/sudoers.d/gemmaturbo`, Workstation/Accelerator/Gaming modes, RGB AI Sync, and Launch Studio.
-- **First-Boot & Upgrade Setup Wizard**: Automatically launches on fresh installs and upgrades (e.g. `v5.0.x -> v5.1.0`), acknowledging already-completed steps while configuring custom Linux username, password, full `wheel` (sudo/root) privileges, Tailscale Mesh pairing, starter Gemma model download, and Decky/themes verification.
-- **Fixed ARM64 `bootc` Build Pipeline**: Externalized Decky plugin baker (`bake-decky-plugins.py`), dynamic UID-1000 user sync, and automatic cleanup of stale legacy user systemd units.
-
-## Upgrade on AYN Thor
-```bash
-sudo bootc upgrade --apply
-```
+## New in v5.8.0
+- **Out-of-the-Gate Gaming Performance**: Preserves & ensures full Adreno 740 Turnip Vulkan, Steam/Proton, FEX-Emu, `gamemode`, and `mangohud` stack; adds 4 GB shader cache, `DXVK_STATE_CACHE=1`, Kernel 7.2.6 native `PROTON_USE_NTSYNC=1`, `WINE_FULLSCREEN_FSR=1`, FEX multiblock JIT tuning, and SteamOS `vm.max_map_count=2147483642`.
+- **Maximized Wi-Fi 7 & Bluetooth 5.3 (Qualcomm WCN7850)**: Disables Wi-Fi power-save stutter (`wifi.powersave=2`), adds 16 MB TCP/UDP buffers + `BBR` + `tcp_fastopen=3`, tunes BlueZ (`FastConnectable`, `JustWorksRepairing` for dual-boot controllers, `MultiProfile` for simultaneous gamepad + headset, `Experimental` battery telemetry), and enables WirePlumber `LDAC`, `aptX HD`, `aptX`, `AAC`, and `SBC-XQ` audio codecs.
+- **AI Mode CPU / GPU / RAM Optimization (`gemmaturbo-ctl`)**: Targets Snapdragon 8 Gen 2 Prime + Performance cores (`OLLAMA_NUM_THREAD=6`), enables `Q8_0` KV-cache quantization + Flash Attention + Adreno 740 Vulkan device targeting (`GGML_VK_VISIBLE_DEVICES=0`) in Workstation/Accelerator modes, and reclaims 100% of RAM & GPU in Gaming mode.

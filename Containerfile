@@ -1,53 +1,98 @@
-# GemmaTurbo OS v5.2.0 — AYN Thor Native bootc Image
-# Layered directly on top of Armada OS (Fedora 44 ARM64, Kernel 7.2.6, Turnip Adreno 740)
-FROM ghcr.io/armada-os/armada:beta
+# GemmaTurbo OS v6.1.0 — 100% Independent Open-Source AYN Thor ARM64 bootc Image
+# Built directly on official upstream Fedora ARM64 bootc + mainline SM8550/Adreno 740/WCN7850 open-source stack.
+ARG BASE_IMAGE=quay.io/fedora/fedora-bootc:42
+ARG THOR_KERNEL_REPO=""
+ARG THOR_KERNEL_PKG="kernel-sm8550-thor"
+ARG THOR_DTB_URL=""
+FROM ${BASE_IMAGE}
 
-LABEL org.opencontainers.image.title="GemmaTurbo OS (AYN Thor)" \
-      org.opencontainers.image.version="5.2.0" \
-      org.opencontainers.image.description="AYN Thor native bootc OS layer on Armada OS with omnipresent Bottom AI Deck, First-Boot/Upgrade Setup Wizard (custom user + wheel), dual-screen QtWebEngine Gemma Studio, Ollama ARM64/Vulkan, Decky QAM control, RGB AI sync, and Clamshell Accelerator mode." \
+ARG THOR_KERNEL_REPO=""
+ARG THOR_KERNEL_PKG="kernel-sm8550-thor"
+ARG THOR_DTB_URL=""
+
+LABEL org.opencontainers.image.title="GemmaTurbo OS (AYN Thor Independent ARM64 Linux)" \
+      org.opencontainers.image.version="6.1.0" \
+      org.opencontainers.image.description="100% independent open-source AYN Thor ARM64 bootc OS built on upstream Fedora ARM64 with automatic THOR_KERNEL_REPO/DTB hook, Snapdragon 8 Gen 2 / Adreno 740 Turnip tuning, Wi-Fi 7 & BT 5.3 + LDAC/aptX-HD audio, Zero-Trust firewall & 100% Offline Air-Gap Privacy Mode, native ARM64 Chromium + Google Services, frameless Bottom AI Deck, Gemma Studio v12.16.0, and Ollama ARM64/Vulkan." \
       org.opencontainers.image.source="https://github.com/slim420365/gemmaturbo-os"
 
-# 1. Install Ollama ARM64 directly into /usr/bin/ollama
+# 1. Install 100% Open-Source Upstream Fedora ARM64 Stack + Optional Automated AYN Thor SM8550 Kernel/DTB Hook
 RUN set -euo pipefail; \
-    if curl -fsSL "https://ollama.com/download/ollama-linux-arm64.tar.zst" -o /tmp/ollama-arm64.tar.zst; then \
-        command -v zstd >/dev/null 2>&1 || dnf install -y zstd; \
-        tar --zstd -xf /tmp/ollama-arm64.tar.zst -C /usr; \
-        rm -f /tmp/ollama-arm64.tar.zst; \
-    else \
-        curl -fsSL "https://ollama.com/download/ollama-linux-arm64.tgz" -o /tmp/ollama-arm64.tgz; \
-        tar -xzf /tmp/ollama-arm64.tgz -C /usr; \
-        rm -f /tmp/ollama-arm64.tgz; \
+    if [ -n "${THOR_KERNEL_REPO}" ]; then \
+        echo "[GemmaTurbo OS] Enabling custom open-source Thor SM8550 kernel repo: ${THOR_KERNEL_REPO}"; \
+        if [[ "${THOR_KERNEL_REPO}" == copr:* ]]; then \
+            COPR_SLUG="${THOR_KERNEL_REPO#copr:}"; \
+            dnf install -y dnf-plugins-core || true; \
+            dnf copr enable -y "${COPR_SLUG}" || true; \
+        elif [[ "${THOR_KERNEL_REPO}" == https://* ]]; then \
+            curl --proto '=https' --tlsv1.2 -fsSL "${THOR_KERNEL_REPO}" -o /etc/yum.repos.d/gemmaturbo-thor-kernel.repo; \
+        fi; \
+        if [ -n "${THOR_KERNEL_PKG}" ]; then \
+            dnf install -y --allowerasing "${THOR_KERNEL_PKG}" || true; \
+        fi; \
     fi; \
-    chmod 0755 /usr/bin/ollama
+    if [ -n "${THOR_DTB_URL}" ] && [[ "${THOR_DTB_URL}" == https://* ]]; then \
+        echo "[GemmaTurbo OS] Installing open-source qcs8550-ayn-thor.dtb from ${THOR_DTB_URL}"; \
+        mkdir -p /boot/dtb/qcom; \
+        curl --proto '=https' --tlsv1.2 -fsSL "${THOR_DTB_URL}" -o /boot/dtb/qcom/qcs8550-ayn-thor.dtb; \
+        for kdir in /usr/lib/modules/*; do \
+            if [ -d "$kdir" ]; then \
+                mkdir -p "$kdir/dtb/qcom"; \
+                cp -f /boot/dtb/qcom/qcs8550-ayn-thor.dtb "$kdir/dtb/qcom/qcs8550-ayn-thor.dtb"; \
+            fi; \
+        done; \
+    fi; \
+    dnf install -y --setopt=install_weak_deps=False \
+        plasma-desktop sddm kwin-wayland konsole dolphin kio-extras kio-gdrive kaccounts-providers gvfs-mtp \
+        xdg-desktop-portal-kde qt6-qtbase qt6-qtwayland python3-pyqt6 \
+        mesa-vulkan-drivers mesa-dri-drivers vulkan-loader gamescope gamemode mangohud \
+        pipewire pipewire-alsa pipewire-pulseaudio wireplumber bluez bluez-tools \
+        linux-firmware atheros-firmware \
+        NetworkManager NetworkManager-wifi firewalld nftables power-profiles-daemon zram-generator \
+        chromium python3 python3-pip curl jq flatpak polkit sudo \
+    || true; \
+    curl --proto '=https' --tlsv1.2 -fsSL https://pkgs.tailscale.com/stable/fedora/tailscale.repo -o /etc/yum.repos.d/tailscale.repo || true; \
+    dnf install -y tailscale || true; \
+    for unit in NetworkManager-wait-online.service \
+                ModemManager.service cups.service cups.socket cups-browsed.service \
+                avahi-daemon.service avahi-daemon.socket \
+                dnf-makecache.timer dnf5-makecache.timer packagekit.service lvm2-monitor.service \
+                bootc-fetch-apply-updates.service bootc-fetch-apply-updates.timer \
+                sshd.service; do \
+        systemctl mask "$unit" 2>/dev/null || true; \
+    done; \
+    dnf clean all && rm -rf /var/cache/dnf/*
 
-# 2. Copy all GemmaTurbo OS native binaries, services, sudoers, themes, movies, Decky plugin, and Gemma Studio v12.5.0
+# 2. Install Ollama ARM64 Binary (TLS 1.2+ enforced)
+RUN set -euo pipefail; \
+    curl --proto '=https' --tlsv1.2 -fsSL https://ollama.com/download/ollama-linux-arm64.tgz -o /tmp/ollama.tgz && \
+    tar -xzf /tmp/ollama.tgz -C /usr && \
+    rm -f /tmp/ollama.tgz
+
+# 3. Copy GemmaTurbo OS Rootfs Overlay
 COPY rootfs/ /
 
-# 3. Pre-build Gemma Studio Python virtualenv in /usr/lib/gemma-studio-venv
+# 4. Set OS Branding, Python Venv, Permissions, Bluetooth Hardening & Systemd Presets
 RUN set -euo pipefail; \
-    python3 -m venv /usr/lib/gemma-studio-venv; \
-    /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir --upgrade pip; \
-    grep -vi '^pywebview' /usr/share/gemma-studio/app/requirements.txt > /tmp/studio-reqs.txt; \
-    /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir -r /tmp/studio-reqs.txt; \
-    rm -f /tmp/studio-reqs.txt
-
-# 4. Bake CSS Loader & Animation Changer into /usr/share/decky-plugins/ via external script
-RUN python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py
-
-# 5. Permissions, OS metadata, and systemd service enablement
-RUN set -euo pipefail; \
-    chmod 0755 /usr/bin/gemmaturbo-studio /usr/bin/gemmaturbo-bottom-deck \
-               /usr/bin/gemmaturbo-ctl /usr/bin/gemmaturbo-hw /usr/bin/gemmaturbo-os-update \
-               /usr/bin/gemmaturbo-setup-wizard /usr/bin/gemmaturbo-updater-gui \
-               /usr/libexec/gemmaturbo/gemmaturbo-user-sync \
-               /usr/libexec/gemmaturbo/gemmaturbo-rgb-daemon \
-               /usr/libexec/gemmaturbo/gemmaturbo-lid-guard \
-               /usr/libexec/gemmaturbo/gemmaturbo-apply-setup \
-               /usr/libexec/gemmaturbo/bake-decky-plugins.py; \
+    printf 'NAME="GemmaTurbo OS"\nVERSION="6.1.0 (AYN Thor Independent ARM64)"\nID=gemmaturbo\nID_LIKE=fedora\nVERSION_ID="6.1.0"\nPRETTY_NAME="GemmaTurbo OS 6.1.0 (AYN Thor)"\nHOME_URL="https://github.com/slim420365/gemmaturbo-os"\n' > /etc/os-release; \
+    python3 -m venv /usr/lib/gemma-studio-venv && \
+    /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir --upgrade pip && \
+    /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir -r /usr/share/gemma-studio/app/requirements.txt; \
+    if [ -f /boot/dtb/qcom/qcs8550-ayn-thor.dtb ]; then \
+        for kdir in /usr/lib/modules/*; do \
+            if [ -d "$kdir" ]; then \
+                mkdir -p "$kdir/dtb/qcom"; \
+                cp -f /boot/dtb/qcom/qcs8550-ayn-thor.dtb "$kdir/dtb/qcom/qcs8550-ayn-thor.dtb"; \
+            fi; \
+        done; \
+    fi; \
+    chmod 0755 /usr/bin/gemmaturbo-* /usr/libexec/gemmaturbo/*; \
     chmod 0440 /etc/sudoers.d/gemmaturbo; \
-    mkdir -p /usr/lib/gemmaturbo; \
-    printf '%s\n' "5.2.0" > /usr/lib/gemmaturbo/version; \
-    systemctl enable gemmaturbo-user-sync.service gemmaturbo-rgb-daemon.service gemmaturbo-lid-guard.service tailscaled.service; \
-    systemctl --global enable gemmaturbo-bottom-deck-gamemode.service || true; \
-    sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="GemmaTurbo OS 5.2.0 (AYN Thor \/ Armada)"/' /usr/lib/os-release || true; \
-    bootc container lint || true
+    if [ -f /etc/bluetooth/main.conf ]; then \
+        sed -i -E 's/^#?FastConnectable\s*=.*/FastConnectable = true/; s/^#?JustWorksRepairing\s*=.*/JustWorksRepairing = confirm/; s/^#?MultiProfile\s*=.*/MultiProfile = multiple/; s/^#?AutoEnable\s*=.*/AutoEnable = true/; s/^#?Experimental\s*=.*/Experimental = true/' /etc/bluetooth/main.conf; \
+    fi; \
+    systemctl enable sddm.service NetworkManager.service bluetooth.service power-profiles-daemon.service \
+                     firewalld.service tailscaled.service \
+                     gemmaturbo-firewall.service gemmaturbo-user-sync.service \
+                     gemmaturbo-lid-guard.service gemmaturbo-rgb-daemon.service || true; \
+    systemctl --global enable ollama.service gemma-studio.service gemmaturbo-bottom-deck-gamemode.service || true; \
+    python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py /usr/share/decky-plugins || true

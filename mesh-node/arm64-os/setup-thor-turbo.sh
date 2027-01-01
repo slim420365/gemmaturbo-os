@@ -335,7 +335,7 @@ chmod +x "$APPS_DIR/gemma-thor-switch.desktop"
 # 9. Install login autostart Game | AI boot picker + Gamepad Hotkey Daemon (Select+L1+R1 hold 2s)
 AUTOSTART_DIR="$HOME/.config/autostart"
 mkdir -p "$AUTOSTART_DIR"
-# GemmaTurbo OS v4.3.4: Remove legacy boot-picker autostart so Armada Desktop Mode NEVER crashes
+# GemmaTurbo OS v4.3.4: Remove legacy boot-picker autostart so KDE Plasma Desktop Mode NEVER crashes
 rm -f "$AUTOSTART_DIR/gemma-thor-boot-picker.desktop"
 rm -f "$HOME/.config/autostart/gemma-thor-boot-picker.desktop"
 

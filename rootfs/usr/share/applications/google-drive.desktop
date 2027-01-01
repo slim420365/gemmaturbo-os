@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Google Drive
+Comment=Google Drive Cloud Storage (GemmaTurbo OS Web App)
+Exec=/usr/bin/gemmaturbo-browser --app=https://drive.google.com
+Icon=chromium-browser
+Terminal=false
+Categories=Network;Office;
+StartupNotify=true

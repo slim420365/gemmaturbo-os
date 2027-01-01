@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Google Keep
+Comment=Google Keep Notes & Lists (GemmaTurbo OS Web App)
+Exec=/usr/bin/gemmaturbo-browser --app=https://keep.google.com
+Icon=chromium-browser
+Terminal=false
+Categories=Network;Utility;
+StartupNotify=true

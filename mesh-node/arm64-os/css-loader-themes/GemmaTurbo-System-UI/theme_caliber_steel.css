@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — Caliber Steel */
+:root {
+  --gt-l-bg: #eef2f6;
+  --gt-l-surface: #f8fafc;
+  --gt-l-card: #dde4ec;
+  --gt-l-border: rgba(30,41,59,0.16);
+  --gt-l-text: #0f172a;
+  --gt-l-muted: #475569;
+  --gt-l-accent: #0284c7;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #0284c7 0.0%, #64748b 33.3%, #d97706 66.7%, #0284c7 100%);
+  --gt-l-pulse-glow: rgba(2, 132, 199, 0.40);
+
+  --gt-d-bg: #0f131a;
+  --gt-d-surface: #151b24;
+  --gt-d-card: #1c2430;
+  --gt-d-border: rgba(148,163,184,0.20);
+  --gt-d-text: #e2e8f0;
+  --gt-d-muted: #94a3b8;
+  --gt-d-accent: #38bdf8;
+  --gt-d-accent-fg: #0b0f16;
+  --gt-d-pulse-grad: linear-gradient(90deg, #38bdf8 0.0%, #94a3b8 33.3%, #f59e0b 66.7%, #38bdf8 100%);
+  --gt-d-pulse-glow: rgba(56, 189, 248, 0.50);
+}

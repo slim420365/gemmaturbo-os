@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — Hacker Terminal */
+:root {
+  --gt-l-bg: #ecfdf3;
+  --gt-l-surface: #f6fef9;
+  --gt-l-card: #d1fae5;
+  --gt-l-border: rgba(5,150,105,0.22);
+  --gt-l-text: #052e16;
+  --gt-l-muted: #166534;
+  --gt-l-accent: #059669;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #059669 0.0%, #0891b2 33.3%, #65a30d 66.7%, #059669 100%);
+  --gt-l-pulse-glow: rgba(5, 150, 105, 0.45);
+
+  --gt-d-bg: #040805;
+  --gt-d-surface: #071009;
+  --gt-d-card: #0b180e;
+  --gt-d-border: rgba(34,255,102,0.24);
+  --gt-d-text: #d9ffe5;
+  --gt-d-muted: #4ade80;
+  --gt-d-accent: #22ff66;
+  --gt-d-accent-fg: #040805;
+  --gt-d-pulse-grad: linear-gradient(90deg, #00ff66 0.0%, #00e5ff 33.3%, #a3ff12 66.7%, #00ff66 100%);
+  --gt-d-pulse-glow: rgba(0, 255, 102, 0.55);
+}

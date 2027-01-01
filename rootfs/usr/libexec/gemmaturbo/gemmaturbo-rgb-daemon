@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS 8-Zone Joystick RGB AI Status Daemon for AYN Thor.
-Watches /run/gemmaturbo/rgb-state and drives /sys/class/leds/rgb:{l1..l4,r1..r4}.
+GemmaTurbo OS v6.1.0 — 100% Open-Source 8-Zone Joystick RGB AI Status Daemon for AYN Thor.
+Watches /run/gemmaturbo/rgb-state and drives mainline Linux /sys/class/leds/rgb:{l1..l4,r1..r4}.
+Dynamically reads each LED's `multi_index` (AYN Thor hardware uses `blue green red` / BGR).
 """
-import subprocess
+import json
 import time
 from pathlib import Path
 
 STATE_FILE = Path("/run/gemmaturbo/rgb-state")
+USER_RGB_CFG = Path("/etc/gemmaturbo/rgb.json")
 TARGETS = [Path(f"/sys/class/leds/rgb:{s}{i}") for s in ("l", "r") for i in range(1, 5)]
 
 COLORS = {
@@ -19,15 +21,42 @@ COLORS = {
 }
 
 
+def format_channels(led: Path, r: int, g: int, b: int) -> str:
+    cmap = {"red": r, "green": g, "blue": b}
+    try:
+        idx = (led / "multi_index").read_text(encoding="utf-8").strip().split()
+        if len(idx) == 3 and all(k in cmap for k in idx):
+            return f"{cmap[idx[0]]} {cmap[idx[1]]} {cmap[idx[2]]}\n"
+    except OSError:
+        pass
+    # Verified AYN Thor QCS8550 default: blue green red (BGR)
+    return f"{b} {g} {r}\n"
+
+
 def apply_color(r: int, g: int, b: int, brightness: int = 180):
     for led in TARGETS:
         if not led.exists():
             continue
         try:
-            (led / "multi_intensity").write_text(f"{r} {g} {b}\n")
+            (led / "multi_intensity").write_text(format_channels(led, r, g, b))
             (led / "brightness").write_text(f"{brightness if (r or g or b) else 0}\n")
         except OSError:
             pass
+
+
+def restore_user_rgb():
+    if USER_RGB_CFG.exists():
+        try:
+            cfg = json.loads(USER_RGB_CFG.read_text(encoding="utf-8"))
+            r = int(cfg.get("r", 0))
+            g = int(cfg.get("g", 230))
+            b = int(cfg.get("b", 140))
+            br = int(cfg.get("brightness", 160))
+            apply_color(r, g, b, br)
+            return
+        except Exception:
+            pass
+    apply_color(0, 0, 0, 0)
 
 
 def main():
@@ -42,7 +71,6 @@ def main():
             except OSError:
                 pass
         if state == "thinking":
-            # Smooth cyan breathing pulse while Gemma generates
             bright = 60 + int(160 * (0.5 + 0.5 * ((phase % 20) / 10.0 if (phase % 20) < 10 else (20 - (phase % 20)) / 10.0)))
             apply_color(0, 200, 255, bright)
             phase += 1
@@ -52,10 +80,7 @@ def main():
 
         if state != last_state:
             if state == "restore":
-                if Path("/etc/armada/rgb.json").exists():
-                    subprocess.run(["/usr/libexec/armada/armada-rgb-env", "apply"], check=False)
-                else:
-                    apply_color(0, 0, 0, 0)
+                restore_user_rgb()
             elif state in COLORS:
                 r, g, b = COLORS[state]
                 apply_color(r, g, b, 180)

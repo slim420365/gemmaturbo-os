@@ -1,0 +1,12 @@
+[Unit]
+Description=GemmaTurbo OS Zero-Trust Firewall (Default-Drop Wi-Fi + Trusted Tailscale)
+After=firewalld.service tailscaled.service
+Wants=firewalld.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/gemmaturbo/gemmaturbo-firewall-init
+
+[Install]
+WantedBy=multi-user.target

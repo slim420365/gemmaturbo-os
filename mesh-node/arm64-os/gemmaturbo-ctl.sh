@@ -6,8 +6,8 @@
 #   gemmaturbo-ctl.sh accelerator  -> Headless Clamshell Accelerator (lid-closed RAM/CPU pool, screens off)
 #   gemmaturbo-ctl.sh game         -> Zero-daemon Game Mode (flushes AI RAM, restores SteamOS Gamescope)
 #   gemmaturbo-ctl.sh status       -> Live mode, RAM, temp & service summary
-#   gemmaturbo-ctl.sh doctor       -> Pre-flight Armada OS / SteamOS health check
-#   gemmaturbo-ctl.sh reset-armada -> Clean safety hatch restoring stock Armada OS
+#   gemmaturbo-ctl.sh doctor       -> Pre-flight GemmaTurbo OS / Linux health check
+#   gemmaturbo-ctl.sh reset-defaults -> Clean safety hatch restoring clean GemmaTurbo OS defaults
 
 ACTION="${1:-status}"
 NODE_DIR="${GEMMA_NODE_DIR:-$HOME/.local/share/gemma-node}"
@@ -306,7 +306,7 @@ PYPICK
 run_doctor() {
   echo "=== GemmaTurbo OS v4.3.4 Doctor ==="
   [ -w "$HOME" ] && echo "  [OK] Home writable ($HOME)" || echo "  [FAIL] Home not writable"
-  [ ! -f "$HOME/.config/autostart/gemma-thor-boot-picker.desktop" ] && echo "  [OK] Desktop Mode clean (no crashing autostart)" || echo "  [WARN] Legacy autostart found (run setup or reset-armada)"
+  [ ! -f "$HOME/.config/autostart/gemma-thor-boot-picker.desktop" ] && echo "  [OK] Desktop Mode clean (no crashing autostart)" || echo "  [WARN] Legacy autostart found (run setup or reset-defaults)"
   [ -f "$STUDIO_DIR/app/backend/main.py" ] && echo "  [OK] Full-Fat Gemma Studio v12.3.4 installed ($STUDIO_DIR)" || echo "  [FAIL] Gemma Studio missing in $STUDIO_DIR"
   [ -x "$STUDIO_DIR/.venv/bin/python" ] && echo "  [OK] Isolated Python venv ready" || echo "  [WARN] Python venv missing"
   command -v ollama >/dev/null 2>&1 && echo "  [OK] Ollama ARM64 installed" || echo "  [INFO] Ollama not installed yet (mesh-only until installed)"
@@ -318,7 +318,7 @@ run_doctor() {
   echo "  [INFO] Active Mode: $(cat "$STATE_FILE" 2>/dev/null || echo game)"
 }
 
-run_reset_armada() {
+run_reset_defaults() {
   stop_all_ai
   rm -f "$HOME/.config/autostart/gemma-thor-boot-picker.desktop" \
         "$HOME/.config/autostart/gemma-thor-gamepad-hotkey.desktop" \
@@ -327,7 +327,7 @@ run_reset_armada() {
         "$HOME/.local/share/applications/gemmaturbo-doctor.desktop" \
         "$HOME/Desktop/Gemma-Studio.desktop" \
         "$STATE_FILE"
-  echo "[OK] Stock Armada OS restored cleanly (your models & data in ~/.local/share were kept safe)."
+  echo "[OK] GemmaTurbo OS defaults restored cleanly (your models & data in ~/.local/share were kept safe)."
 }
 
 
@@ -371,7 +371,7 @@ case "$ACTION" in
   doctor)       run_doctor ;;
   report)       run_report_bug "$@" ;;
   export-logs)  run_export_logs "$@" ;;
-  reset-armada) run_reset_armada ;;
+  reset-defaults) run_reset_defaults ;;
   status)       echo "GemmaTurbo OS v4.3.4 | mode=$(cat "$STATE_FILE" 2>/dev/null || echo game) | studio=$(curl -fsS -m 1 "$STUDIO_URL/api/health" >/dev/null 2>&1 && echo online || echo offline)" ;;
-  *)            echo "Usage: gemmaturbo-ctl.sh {picker|workstation|accelerator|game|status|doctor|report|export-logs|reset-armada}" ;;
+  *)            echo "Usage: gemmaturbo-ctl.sh {picker|workstation|accelerator|game|status|doctor|report|export-logs|reset-defaults}" ;;
 esac

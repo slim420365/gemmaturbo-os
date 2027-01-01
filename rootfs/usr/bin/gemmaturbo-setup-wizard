@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-GemmaTurbo OS v5.1.0 — Full First-Boot & Upgrade Setup Wizard (PySide6 Qt6).
-Runs automatically on first boot for fresh installs AND upgrades (e.g. v5.0.x -> v5.1.0),
+GemmaTurbo OS v6.1.0 — Full First-Boot & Upgrade Setup Wizard (PySide6 Qt6).
+Runs automatically on first boot for fresh installs AND upgrades,
 acknowledging already-completed steps while configuring anything remaining:
-1. Custom Linux username, display name, password & full wheel (sudo/root) privileges
+1. Custom Linux username (auto-lowercased), display name, ANY password (uppercase,
+   lowercase, numbers, symbols) & full wheel (sudo/root) privileges
 2. Network & Tailscale Mesh pairing
 3. Starter Gemma model download + Adreno 740 Vulkan toggle
 4. Thor Bottom AI Deck, RGB AI Sync, CSS Loader themes & boot/close animations check
@@ -11,7 +12,6 @@ acknowledging already-completed steps while configuring anything remaining:
 import getpass
 import json
 import os
-import pwd
 import re
 import subprocess
 import sys
@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QMessageBox, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 )
 
-OS_VER = "5.1.0"
+OS_VER = Path("/usr/lib/gemmaturbo/version").read_text(encoding="utf-8").strip() if Path("/usr/lib/gemmaturbo/version").exists() else "6.1.0"
 CFG_DIR = Path.home() / ".config/gemmaturbo"
 MARKER = CFG_DIR / f"setup-complete-v{OS_VER}.json"
 
@@ -40,6 +40,26 @@ QPushButton#primary { background:#0EA5E9; color:#06101B; border:1px solid #38BDF
 """
 
 
+def normalize_username(raw: str) -> str:
+    """Convert any user-entered login name into a valid lowercase Linux username."""
+    s = raw.strip().lower()
+    s = re.sub(r"[^a-z0-9_-]", "", s)
+    if s and not re.match(r"^[a-z_]", s):
+        s = "u" + s
+    return s[:32]
+
+
+def validate_password(pw: str, confirm: str) -> tuple[bool, str]:
+    """Allow ANY characters (uppercase, lowercase, numbers, !, symbols, spaces)."""
+    if pw != confirm:
+        return False, "Passwords do not match. Please re-enter and try again."
+    if pw and len(pw) < 4:
+        return False, "Password must be at least 4 characters (uppercase, lowercase, numbers & symbols like ! are all allowed)."
+    if "\n" in pw or "\r" in pw:
+        return False, "Password cannot contain newline characters."
+    return True, ""
+
+
 def probe_state() -> dict:
     user = getpass.getuser()
     in_wheel = "wheel" in subprocess.run(["id", "-nG"], capture_output=True, text=True, check=False).stdout.split()
@@ -47,10 +67,10 @@ def probe_state() -> dict:
     models_out = subprocess.run(["ollama", "list"], capture_output=True, text=True, check=False).stdout
     has_gemma = "gemma" in models_out.lower()
     hb = Path.home() / "homebrew/themes"
-    themes_ok = (hb / "Armada-System-UI").is_dir() and not (hb / "Gemma-Active-Theme").exists()
+    themes_ok = (hb / "GemmaTurbo-System-UI").is_dir() and not (hb / "Gemma-Active-Theme").exists()
     return {
         "user": user,
-        "custom_user_done": user != "armada" and in_wheel,
+        "custom_user_done": user != "thor" and in_wheel,
         "in_wheel": in_wheel,
         "tailscale_ip": ts_ip,
         "tailscale_done": bool(ts_ip),
@@ -80,7 +100,7 @@ class SetupWizard(QWidget):
         super().__init__()
         self.setWindowTitle(f"GemmaTurbo OS v{OS_VER} Setup Wizard")
         self.setStyleSheet(STYLE)
-        self.resize(760, 520)
+        self.resize(760, 560)
         self.state = probe_state()
 
         root = QVBoxLayout(self)
@@ -114,19 +134,27 @@ class SetupWizard(QWidget):
         p1 = QFrame()
         p1.setObjectName("card")
         f1 = QFormLayout(p1)
-        self.in_user = QLineEdit(self.state["user"] if self.state["user"] != "armada" else "")
-        self.in_user.setPlaceholderText("e.g. mike (lowercase letters, numbers, - or _)")
         self.in_name = QLineEdit()
-        self.in_name.setPlaceholderText("Display Name (optional)")
+        self.in_name.setPlaceholderText("Your Name (any capitalization, e.g. Mike)")
+        self.in_user = QLineEdit(self.state["user"] if self.state["user"] != "thor" else "")
+        self.in_user.setPlaceholderText("Login username (auto-lowercased for Linux)")
         self.in_pass = QLineEdit()
         self.in_pass.setEchoMode(QLineEdit.EchoMode.Password)
-        self.in_pass.setPlaceholderText("New password (required to replace default 'armada')")
+        self.in_pass.setPlaceholderText("Any password (uppercase, lowercase, numbers & symbols like ! allowed)")
+        self.in_pass2 = QLineEdit()
+        self.in_pass2.setEchoMode(QLineEdit.EchoMode.Password)
+        self.in_pass2.setPlaceholderText("Confirm password")
+        self.chk_show_pw = QCheckBox("Show password")
+        self.chk_show_pw.toggled.connect(self._toggle_pw_vis)
+
         self.btn_apply_user = QPushButton("Save User & Grant Root (wheel) Privileges")
         self.btn_apply_user.setObjectName("primary")
         self.btn_apply_user.clicked.connect(self._apply_user)
-        f1.addRow("Linux Username:", self.in_user)
         f1.addRow("Display Name:", self.in_name)
+        f1.addRow("Linux Username:", self.in_user)
         f1.addRow("Password:", self.in_pass)
+        f1.addRow("Confirm Password:", self.in_pass2)
+        f1.addRow("", self.chk_show_pw)
         f1.addRow("", self.btn_apply_user)
         self.stack.addWidget(p1)
 
@@ -170,6 +198,11 @@ class SetupWizard(QWidget):
 
         self._refresh_summary()
 
+    def _toggle_pw_vis(self, show: bool):
+        mode = QLineEdit.EchoMode.Normal if show else QLineEdit.EchoMode.Password
+        self.in_pass.setEchoMode(mode)
+        self.in_pass2.setEchoMode(mode)
+
     def _refresh_summary(self):
         self.state = probe_state()
         self._set_row(self.lbl_s1, self.state["custom_user_done"], f"1. User Account & Root (wheel): {self.state['user']}")
@@ -185,27 +218,59 @@ class SetupWizard(QWidget):
         lbl.style().polish(lbl)
 
     def _apply_user(self):
-        u = self.in_user.text().strip()
+        raw_u = self.in_user.text().strip()
         n = self.in_name.text().strip()
         p = self.in_pass.text()
-        if not re.match(r"^[a-z_][a-z0-9_-]{0,31}$", u):
-            QMessageBox.warning(self, "Invalid Username", "Use lowercase letters, numbers, '-' or '_' starting with a letter.")
+        p2 = self.in_pass2.text()
+
+        # If username left blank, fall back to current user (e.g., changing password only)
+        if not raw_u:
+            u = self.state["user"]
+        else:
+            u = normalize_username(raw_u)
+            if not n and raw_u != u:
+                n = raw_u
+            if u != raw_u:
+                self.in_user.setText(u)
+
+        if not u or not re.match(r"^[a-z_][a-z0-9_-]{0,31}$", u):
+            QMessageBox.warning(self, "Invalid Username", "Enter a Linux username using letters, numbers, '-' or '_'.")
             return
-        if u == "armada" and not p:
-            QMessageBox.warning(self, "Password Required", "Enter a custom username and/or new password.")
+
+        ok_pw, pw_err = validate_password(p, p2)
+        if not ok_pw:
+            QMessageBox.warning(self, "Password Check", pw_err)
             return
+
+        if u == "thor" and not p:
+            QMessageBox.warning(self, "Account Update Required", "Enter a new username and/or new password.")
+            return
+
+        # Pass password safely via stdin so uppercase, !, symbols, and spaces always work
         r = subprocess.run(
-            ["sudo", "-n", "/usr/libexec/gemmaturbo/gemmaturbo-apply-setup", "account", u, n, p],
+            ["sudo", "-n", "/usr/libexec/gemmaturbo/gemmaturbo-apply-setup", "account", u, n],
+            input=(p + "\n") if p else "",
             capture_output=True, text=True, check=False,
         )
         if r.returncode == 0:
-            QMessageBox.information(self, "Account Updated", f"Account '{u}' configured with wheel (root/sudo) privileges. Takes full effect after reboot.")
+            msg = f"Account '{u}' updated with wheel (root/sudo) privileges."
+            if "PENDING_RENAME" in (r.stdout or ""):
+                msg += "\n\nYour new password is active immediately, and your username rename will finish cleanly on the next reboot."
+            QMessageBox.information(self, "Account Updated", msg)
+            self.in_pass.clear()
+            self.in_pass2.clear()
             self._refresh_summary()
         else:
-            QMessageBox.critical(self, "Account Error", r.stderr or r.stdout or "Failed to update account.")
+            QMessageBox.critical(self, "Account Error", (r.stderr or r.stdout or "Failed to update account.").strip())
 
     def _pair_tailscale(self):
-        subprocess.Popen(["sudo", "-n", "/usr/bin/tailscale", "up", "--qr"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if subprocess.run(["which", "konsole"], capture_output=True).returncode == 0:
+            subprocess.Popen(["konsole", "-e", "sudo", "/usr/bin/tailscale", "up", "--qr"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            subprocess.Popen(
+                ["bash", "-lc", "url=$(sudo -n /usr/bin/tailscale up --timeout=15s 2>&1 | grep -oE 'https://login\\.tailscale\\.com/[^ ]+' | head -n1); [ -n \"$url\" ] && xdg-open \"$url\""],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
         QMessageBox.information(self, "Tailscale Mesh", "Tailscale login started. Complete approval on your phone/PC, then continue.")
 
     def _pull_model(self):

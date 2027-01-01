@@ -1,7 +1,7 @@
 [Unit]
-Description=GemmaTurbo OS user themes, movies, and unified launcher sync
-After=local-fs.target armada-decky-sync.service
-RequiresMountsFor=/var/home/armada
+Description=GemmaTurbo OS user Decky plugins, themes, boot movies, and launcher sync
+After=local-fs.target
+RequiresMountsFor=/var/home
 Before=plugin_loader.service sddm.service
 
 [Service]

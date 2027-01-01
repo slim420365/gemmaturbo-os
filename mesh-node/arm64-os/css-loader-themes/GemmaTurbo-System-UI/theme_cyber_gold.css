@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — Cyber Gold */
+:root {
+  --gt-l-bg: #fefbe8;
+  --gt-l-surface: #fffdf5;
+  --gt-l-card: #fef3c7;
+  --gt-l-border: rgba(180,83,9,0.20);
+  --gt-l-text: #2c1e05;
+  --gt-l-muted: #785719;
+  --gt-l-accent: #d97706;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #d97706 0.0%, #ca8a04 33.3%, #ea580c 66.7%, #d97706 100%);
+  --gt-l-pulse-glow: rgba(217, 119, 6, 0.45);
+
+  --gt-d-bg: #0c0a07;
+  --gt-d-surface: #17130d;
+  --gt-d-card: #241e14;
+  --gt-d-border: rgba(255,183,3,0.26);
+  --gt-d-text: #faf2e3;
+  --gt-d-muted: #b8a688;
+  --gt-d-accent: #ffb703;
+  --gt-d-accent-fg: #0c0a07;
+  --gt-d-pulse-grad: linear-gradient(90deg, #fbbf24 0.0%, #fef08a 33.3%, #fb923c 66.7%, #fbbf24 100%);
+  --gt-d-pulse-glow: rgba(251, 191, 36, 0.55);
+}

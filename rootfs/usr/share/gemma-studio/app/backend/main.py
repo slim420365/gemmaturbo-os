@@ -79,6 +79,87 @@ APP_VERSION = _VERSION_FILE.read_text(encoding="utf-8").strip() if _VERSION_FILE
 app = FastAPI(title="Gemma Studio", version=APP_VERSION, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
+# ---- Gemma Studio v12.13.0 Zero-Trust Network, Anti-DNS-Rebinding & Anti-CSRF Middleware ----
+import ipaddress as _zt_ipaddress
+from urllib.parse import urlparse as _zt_urlparse
+from starlette.middleware.base import BaseHTTPMiddleware as _ZTBaseMiddleware
+from starlette.responses import JSONResponse as _ZTJSONResponse
+
+_ZT_TAILSCALE_NET = _zt_ipaddress.ip_network("100.64.0.0/10")
+
+def _zt_is_allowed_ip(raw_ip: str) -> bool:
+    if not raw_ip:
+        return True
+    ip_str = raw_ip.strip().strip("[]").split("%")[0]
+    if ip_str in ("localhost", "testclient"):
+        return True
+    try:
+        addr = _zt_ipaddress.ip_address(ip_str)
+    except ValueError:
+        return False
+    if isinstance(addr, _zt_ipaddress.IPv6Address) and addr.ipv4_mapped:
+        addr = addr.ipv4_mapped
+    if addr.is_loopback or addr.is_private or addr.is_link_local:
+        return True
+    if isinstance(addr, _zt_ipaddress.IPv4Address) and addr in _ZT_TAILSCALE_NET:
+        return True
+    return False
+
+def _zt_is_allowed_host(host_header: str) -> bool:
+    if not host_header:
+        return True
+    h = host_header.strip().lower()
+    if h.startswith("["):
+        h = h.split("]", 1)[0].lstrip("[")
+    else:
+        h = h.split(":", 1)[0]
+    if h in ("localhost", "127.0.0.1", "::1") or h.endswith(".local") or h.endswith(".ts.net") or h.endswith(".lan"):
+        return True
+    return _zt_is_allowed_ip(h)
+
+class _GemmaZeroTrustSecurityMiddleware(_ZTBaseMiddleware):
+    async def dispatch(self, request, call_next):
+        client_ip = request.client.host if request.client else "127.0.0.1"
+        if not _zt_is_allowed_ip(client_ip):
+            return _ZTJSONResponse({"ok": False, "error": "Forbidden: public network access blocked by Zero-Trust policy"}, status_code=403)
+        host_hdr = request.headers.get("host", "")
+        if host_hdr and not _zt_is_allowed_host(host_hdr):
+            return _ZTJSONResponse({"ok": False, "error": "Forbidden: untrusted Host header (DNS rebinding blocked)"}, status_code=403)
+        origin = request.headers.get("origin", "")
+        if origin and request.method.upper() in ("POST", "PUT", "DELETE", "PATCH"):
+            try:
+                parsed = _zt_urlparse(origin)
+                ohost = (parsed.hostname or "").lower()
+            except Exception:
+                ohost = ""
+            if not ohost or not _zt_is_allowed_host(ohost):
+                return _ZTJSONResponse({"ok": False, "error": "Forbidden: cross-origin write blocked"}, status_code=403)
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(), camera=(), microphone=(self)")
+        return response
+
+app.add_middleware(_GemmaZeroTrustSecurityMiddleware)
+# ---- End Zero-Trust Security Middleware ----
+
+# ---- Gemma Studio v12.14.0 100% Offline Air-Gap Privacy Shield ----
+from backend import privacy_guard as _gemma_privacy_guard
+_gemma_privacy_guard.init_privacy_guard(os.environ.get("GEMMA_STUDIO_DATA_DIR") or str(Path.home() / ".local/share/gemma-studio"))
+
+@app.get("/api/privacy/offline")
+async def api_get_privacy_offline():
+    return _gemma_privacy_guard.get_privacy_status()
+
+@app.post("/api/privacy/offline")
+async def api_set_privacy_offline(payload: dict):
+    enabled = bool(payload.get("enabled", True))
+    return _gemma_privacy_guard.set_offline_mode(enabled)
+# ---- End 100% Offline Air-Gap Privacy Shield ----
+
+
+
 
 # ---- Request Schemas ----
 
@@ -4556,10 +4637,127 @@ async def api_debug_export(format: str = "txt", limit: int = 150):
             content=data,
             headers={"Content-Disposition": f'attachment; filename="gemma-debug-report-{stamp}.json"'},
         )
-    txt = _v1234_debug.format_export_text(limit=limit)
+    txt = _v1234_debug.format_export_text(limit=limit) + "\n\n" + _v1260_rec.collect_full_service_logs()
     return _V1234PlainTextResponse(
         content=txt,
         headers={"Content-Disposition": f'attachment; filename="gemma-debug-report-{stamp}.txt"'},
+    )
+
+
+
+
+# =============================================================================
+# GEMMA SUITE v12.6.1 — PRIVACY-TIERED DEBUG RECORDER & MASTER .ZIP BUNDLE
+# =============================================================================
+from backend import debug_recorder as _v1260_rec
+
+
+@app.get("/api/debug/record/status")
+async def api_debug_record_status() -> dict[str, Any]:
+    return _v1260_rec.get_status()
+
+
+@app.post("/api/debug/record/start")
+async def api_debug_record_start(payload: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    level = payload.get("level")
+    mic = bool(payload.get("mic", True))
+    title = str(payload.get("title") or "")
+    description = str(payload.get("description") or "")
+    base_txt = _v1234_debug.format_export_text(limit=300) if level == "logs_only" else ""
+    return await asyncio.to_thread(
+        _v1260_rec.start_recording,
+        level,
+        mic,
+        title,
+        description,
+        base_txt,
+    )
+
+
+@app.post("/api/debug/record/stop")
+async def api_debug_record_stop(payload: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    base_txt = _v1234_debug.format_export_text(limit=300)
+    return await asyncio.to_thread(
+        _v1260_rec.stop_recording,
+        base_txt,
+        str(payload.get("title") or ""),
+        str(payload.get("description") or ""),
+    )
+
+
+@app.post("/api/debug/record/upload")
+async def api_debug_record_upload(
+    request: Request,
+    level: str = "screen_and_mic",
+    ext: str = "webm",
+    title: str = "",
+    description: str = "",
+) -> dict[str, Any]:
+    blob = await request.body()
+    base_txt = _v1234_debug.format_export_text(limit=300)
+    return await asyncio.to_thread(
+        _v1260_rec.save_uploaded_recording,
+        blob,
+        level,
+        ext,
+        base_txt,
+        title,
+        description,
+    )
+
+
+@app.post("/api/debug/record/open-folder")
+async def api_debug_record_open_folder() -> dict[str, Any]:
+    return _v1260_rec.open_recordings_folder()
+
+
+@app.get("/api/debug/replay/status")
+async def api_debug_replay_status() -> dict[str, Any]:
+    return _v1260_rec.get_replay_status()
+
+
+@app.post("/api/debug/replay/enable")
+async def api_debug_replay_enable(payload: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    return await asyncio.to_thread(
+        _v1260_rec.enable_replay_mode,
+        str(payload.get("level") or "logs_only"),
+        payload.get("target") if isinstance(payload.get("target"), dict) else {},
+    )
+
+
+@app.post("/api/debug/replay/disable")
+async def api_debug_replay_disable() -> dict[str, Any]:
+    return await asyncio.to_thread(_v1260_rec.disable_replay_mode)
+
+
+@app.post("/api/debug/replay/save")
+async def api_debug_replay_save(payload: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    base_txt = _v1234_debug.format_export_text(limit=300)
+    return await asyncio.to_thread(
+        _v1260_rec.save_replay_bundle,
+        str(payload.get("title") or ""),
+        str(payload.get("description") or ""),
+        base_txt,
+    )
+
+
+@app.get("/api/debug/mesh/peers")
+async def api_debug_mesh_peers() -> dict[str, Any]:
+    peers = await asyncio.to_thread(_v1260_rec.discover_mesh_peers)
+    return {"ok": True, "peers": peers}
+
+
+@app.post("/api/debug/mesh/collect")
+async def api_debug_mesh_collect(payload: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    base_txt = _v1234_debug.format_export_text(limit=300)
+    raw_peers = payload.get("extra_peers")
+    extra = [p.strip() for p in str(raw_peers).split(",") if p.strip()] if isinstance(raw_peers, str) else (raw_peers if isinstance(raw_peers, list) else [])
+    return await asyncio.to_thread(
+        _v1260_rec.collect_mesh_debug_bundle,
+        str(payload.get("title") or ""),
+        str(payload.get("description") or ""),
+        extra,
+        base_txt,
     )
 
 

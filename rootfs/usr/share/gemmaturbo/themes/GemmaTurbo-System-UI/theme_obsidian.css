@@ -1,0 +1,24 @@
+/* GemmaTurbo System UI v1.5.1 — Obsidian */
+:root {
+  --gt-l-bg: #f4f6fb;
+  --gt-l-surface: #ffffff;
+  --gt-l-card: #e8edf7;
+  --gt-l-border: rgba(15,23,42,0.14);
+  --gt-l-text: #0f172a;
+  --gt-l-muted: #475569;
+  --gt-l-accent: #4f46e5;
+  --gt-l-accent-fg: #ffffff;
+  --gt-l-pulse-grad: linear-gradient(90deg, #2563eb 0.0%, #0891b2 33.3%, #6366f1 66.7%, #2563eb 100%);
+  --gt-l-pulse-glow: rgba(37, 99, 235, 0.45);
+
+  --gt-d-bg: #0c0f16;
+  --gt-d-surface: #131823;
+  --gt-d-card: #181e2c;
+  --gt-d-border: rgba(255,255,255,0.11);
+  --gt-d-text: #f1f5f9;
+  --gt-d-muted: #94a3b8;
+  --gt-d-accent: #6366f1;
+  --gt-d-accent-fg: #ffffff;
+  --gt-d-pulse-grad: linear-gradient(90deg, #3b82f6 0.0%, #06b6d4 33.3%, #818cf8 66.7%, #3b82f6 100%);
+  --gt-d-pulse-glow: rgba(56, 189, 248, 0.55);
+}

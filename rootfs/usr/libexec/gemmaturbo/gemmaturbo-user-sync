@@ -1,51 +1,168 @@
 #!/usr/bin/env bash
-# GemmaTurbo OS v5.1.0 — Runs on boot after /var/home mounts, before plugin_loader & sddm.
+# GemmaTurbo OS v5.8.0 — Complete User Asset, Decky Plugin, Theme & Boot Animation Sync.
+# Runs on boot (before plugin_loader & sddm) and whenever triggered by GemmaTurbo System Updater.
 # Dynamically resolves UID 1000 (works both before and after custom username setup).
 set -euo pipefail
+
+ONLINE=0
+FORCE_DEFAULTS=0
+for arg in "$@"; do
+    case "$arg" in
+        --online) ONLINE=1 ;;
+        --force-defaults) FORCE_DEFAULTS=1 ;;
+    esac
+done
 
 USER_NAME="$(getent passwd 1000 | cut -d: -f1 || true)"
 HOME_DIR="$(getent passwd 1000 | cut -d: -f6 || true)"
 [[ -n "$USER_NAME" && -d "$HOME_DIR" ]] || exit 0
 HB="${HOME_DIR}/homebrew"
 
-# 0. Purge stale legacy user systemd units that shadow /usr/lib/systemd/user/
-rm -f "${HOME_DIR}/.config/systemd/user/gemma-studio.service"       "${HOME_DIR}/.config/systemd/user/ollama.service"       "${HOME_DIR}/.config/systemd/user/default.target.wants/gemma-studio.service"       "${HOME_DIR}/.config/systemd/user/default.target.wants/ollama.service"
+echo "[gemmaturbo-user-sync] Syncing user '${USER_NAME}' (${HOME_DIR})..."
 
-# 1. CSS Loader themes: seed Armada-System-UI & Clean-Console-Home, PURGE Gemma-Active-Theme
-mkdir -p "${HB}/themes"
+# 0. Purge stale legacy user systemd units that shadow /usr/lib/systemd/user/
+rm -f "${HOME_DIR}/.config/systemd/user/gemma-studio.service" \
+      "${HOME_DIR}/.config/systemd/user/ollama.service" \
+      "${HOME_DIR}/.config/systemd/user/default.target.wants/gemma-studio.service" \
+      "${HOME_DIR}/.config/systemd/user/default.target.wants/ollama.service"
+
+# 1. Decky Plugins: sync ALL baked plugins (CSS Loader, Animation Changer, GemmaTurbo Control)
+#    from /usr/share/decky-plugins/ -> ~/homebrew/plugins/
+mkdir -p "${HB}/plugins" "${HB}/settings" "${HB}/data" "${HB}/themes"
+if [[ -d /usr/share/decky-plugins ]]; then
+    for plug in /usr/share/decky-plugins/*/; do
+        [[ -d "$plug" ]] || continue
+        pname="$(basename "$plug")"
+        echo "[gemmaturbo-user-sync] Syncing Decky plugin: ${pname}"
+        rm -rf "${HB}/plugins/${pname}"
+        cp -a "$plug" "${HB}/plugins/${pname}"
+    done
+fi
+
+# If CSS Loader or Animation Changer are missing (or --online requested), pull from Decky Store
+NEED_CSS=0
+NEED_ANIM=0
+compgen -G "${HB}/plugins/*CssLoader*" >/dev/null 2>&1 || compgen -G "${HB}/plugins/*css*loader*" >/dev/null 2>&1 || NEED_CSS=1
+compgen -G "${HB}/plugins/*Animation*" >/dev/null 2>&1 || compgen -G "${HB}/plugins/*animation*" >/dev/null 2>&1 || NEED_ANIM=1
+if [[ "$ONLINE" -eq 1 || "$NEED_CSS" -eq 1 || "$NEED_ANIM" -eq 1 ]]; then
+    if [[ -f /usr/libexec/gemmaturbo/bake-decky-plugins.py ]]; then
+        if [[ "$ONLINE" -eq 1 ]]; then
+            python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py --dest "${HB}/plugins" || echo "[WARN] Decky Store online refresh skipped (offline?)"
+        else
+            python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py --dest "${HB}/plugins" --only-missing || echo "[WARN] Decky Store missing-plugin fetch skipped (offline?)"
+        fi
+    fi
+fi
+
+# 2. CSS Loader Themes: seed GemmaTurbo-System-UI & Clean-Console-Home, PURGE legacy Gemma-Active-Theme
 rm -rf "${HB}/themes/Gemma-Active-Theme"
 if [[ -d /usr/share/gemmaturbo/themes ]]; then
     for theme in /usr/share/gemmaturbo/themes/*/; do
         [[ -d "$theme" ]] || continue
         name="$(basename "$theme")"
+        echo "[gemmaturbo-user-sync] Syncing CSS Loader theme: ${name}"
         rm -rf "${HB}/themes/${name}"
         cp -a "$theme" "${HB}/themes/${name}"
     done
 fi
 
-# 2. Boot & Close animations into BOTH Animation Changer and Steam uioverrides
+# Auto-enable GemmaTurbo System UI & Clean Console Home in CSS Loader config if not yet configured
+python3 - "${HB}" "${FORCE_DEFAULTS}" << 'PYCSS' || true
+import json, sys
+from pathlib import Path
+
+hb = Path(sys.argv[1])
+force = sys.argv[2] == "1"
+
+# CSS Loader stores per-theme config_USER.json inside each theme folder
+defaults = {
+    "GemmaTurbo-System-UI": {"active": True},
+    "Clean-Console-Home": {"active": True},
+}
+for folder, cfg in defaults.items():
+    tdir = hb / "themes" / folder
+    if tdir.is_dir():
+        cfile = tdir / "config_USER.json"
+        if force or not cfile.exists():
+            cfile.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+# Also ensure CSS Loader settings mark themes enabled
+css_settings = hb / "settings" / "SDH-CssLoader" / "config.json"
+css_settings.parent.mkdir(parents=True, exist_ok=True)
+if force or not css_settings.exists():
+    css_settings.write_text(json.dumps({"enabled": True}, indent=2) + "\n", encoding="utf-8")
+PYCSS
+
+# 3. Boot & Suspend Animations: stage into BOTH Animation Changer AND Steam native uioverrides/movies
 ANIM_DIR="${HB}/data/Animation Changer/animations/GemmaTurbo-OS"
 STEAM_MOVIES="${HOME_DIR}/.local/share/Steam/config/uioverrides/movies"
 mkdir -p "$ANIM_DIR" "$STEAM_MOVIES"
 if [[ -f /usr/share/gemmaturbo/movies/gemmaturbo_os_boot.webm ]]; then
     cp -f /usr/share/gemmaturbo/movies/gemmaturbo_os_boot.webm "${ANIM_DIR}/deck_startup.webm"
     cp -f /usr/share/gemmaturbo/movies/gemmaturbo_os_boot.webm "${STEAM_MOVIES}/deck_startup.webm"
+    echo "[gemmaturbo-user-sync] Installed GemmaTurbo OS boot animation (deck_startup.webm)"
 fi
 if [[ -f /usr/share/gemmaturbo/movies/gemmaturbo_os_close.webm ]]; then
     cp -f /usr/share/gemmaturbo/movies/gemmaturbo_os_close.webm "${ANIM_DIR}/deck_suspend.webm"
     cp -f /usr/share/gemmaturbo/movies/gemmaturbo_os_close.webm "${STEAM_MOVIES}/deck_suspend.webm"
+    echo "[gemmaturbo-user-sync] Installed GemmaTurbo OS suspend animation (deck_suspend.webm)"
 fi
 
-# 3. Clean unified Desktop icon + Setup Wizard shortcut
-DESKTOP_DIR="${HOME_DIR}/Desktop"
-mkdir -p "$DESKTOP_DIR" "${HOME_DIR}/.local/share/applications" "${HOME_DIR}/.config/gemmaturbo" "${HOME_DIR}/.local/share/gemma-studio"
-rm -f "${DESKTOP_DIR}/gemma-studio-12.desktop" "${DESKTOP_DIR}/Gemma-Studio-12.desktop"       "${HOME_DIR}/.local/share/applications/gemma-studio-12.desktop"
-cp -f /usr/share/applications/gemmaturbo-studio.desktop "${DESKTOP_DIR}/Gemma-Studio.desktop"
-chmod +x "${DESKTOP_DIR}/Gemma-Studio.desktop"
-cp -f /usr/share/applications/gemmaturbo-updater.desktop "${DESKTOP_DIR}/GemmaTurbo-Updater.desktop"
-chmod +x "${DESKTOP_DIR}/GemmaTurbo-Updater.desktop"
+# Seed Animation Changer settings & local manifest so GemmaTurbo-OS boot & suspend are selected by default
+python3 - "${HB}" "${FORCE_DEFAULTS}" << 'PYANIM' || true
+import json, sys
+from pathlib import Path
 
-# 4. Seed default Ollama Thor config if missing
+hb = Path(sys.argv[1])
+force = sys.argv[2] == "1"
+
+anim_cfg = hb / "settings" / "Animation Changer" / "config.json"
+anim_cfg.parent.mkdir(parents=True, exist_ok=True)
+if force or not anim_cfg.exists():
+    data = {
+        "boot": "GemmaTurbo-OS",
+        "suspend": "GemmaTurbo-OS",
+        "shuffle": False,
+        "custom_animations": [
+            {
+                "id": "GemmaTurbo-OS-boot",
+                "name": "GemmaTurbo OS Boot",
+                "target": "boot",
+                "path": str(hb / "data" / "Animation Changer" / "animations" / "GemmaTurbo-OS" / "deck_startup.webm"),
+            },
+            {
+                "id": "GemmaTurbo-OS-suspend",
+                "name": "GemmaTurbo OS Suspend",
+                "target": "suspend",
+                "path": str(hb / "data" / "Animation Changer" / "animations" / "GemmaTurbo-OS" / "deck_suspend.webm"),
+            },
+        ],
+    }
+    anim_cfg.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PYANIM
+
+# 4. Clean unified Desktop icons (Studio + Updater) & scrub legacy third-party updater shortcuts
+DESKTOP_DIR="${HOME_DIR}/Desktop"
+mkdir -p "$DESKTOP_DIR" "${HOME_DIR}/.local/share/applications" "${HOME_DIR}/.config/autostart" "${HOME_DIR}/.config/gemmaturbo" "${HOME_DIR}/.local/share/gemma-studio"
+rm -f "${DESKTOP_DIR}/gemma-studio-12.desktop" "${DESKTOP_DIR}/Gemma-Studio-12.desktop" \
+      "${HOME_DIR}/.local/share/applications/gemma-studio-12.desktop" \
+      "${DESKTOP_DIR}"/*[Aa]rmada*[Uu]pdate*.desktop \
+      "${DESKTOP_DIR}"/*[Aa]rmada*[Uu]pgrade*.desktop \
+      "${HOME_DIR}/.local/share/applications"/*[Aa]rmada*[Uu]pdate*.desktop \
+      "${HOME_DIR}/.local/share/applications"/*[Aa]rmada*[Ww]elcome*.desktop \
+      "${HOME_DIR}/.config/autostart"/*[Aa]rmada*[Uu]pdate*.desktop \
+      "${HOME_DIR}/.config/autostart"/*[Aa]rmada*[Ww]elcome*.desktop \
+      "${HOME_DIR}/.config/autostart"/*[Aa]rmada*[Ss]etup*.desktop
+if [[ -f /usr/share/applications/gemmaturbo-studio.desktop ]]; then
+    cp -f /usr/share/applications/gemmaturbo-studio.desktop "${DESKTOP_DIR}/Gemma-Studio.desktop"
+    chmod +x "${DESKTOP_DIR}/Gemma-Studio.desktop"
+fi
+if [[ -f /usr/share/applications/gemmaturbo-updater.desktop ]]; then
+    cp -f /usr/share/applications/gemmaturbo-updater.desktop "${DESKTOP_DIR}/GemmaTurbo-Updater.desktop"
+    chmod +x "${DESKTOP_DIR}/GemmaTurbo-Updater.desktop"
+fi
+
+# 5. Seed default Ollama Thor config if missing
 if [[ ! -f "${HOME_DIR}/.config/gemmaturbo/ollama.env" ]]; then
     cat > "${HOME_DIR}/.config/gemmaturbo/ollama.env" << 'EOF'
 OLLAMA_HOST=0.0.0.0:11434
@@ -57,4 +174,24 @@ OLLAMA_VULKAN=0
 EOF
 fi
 
-chown -R "${USER_NAME}:${USER_NAME}" "${HB}/themes" "${HB}/data"     "${HOME_DIR}/.local/share/Steam/config/uioverrides"     "${DESKTOP_DIR}/Gemma-Studio.desktop"     "${HOME_DIR}/.config/gemmaturbo"     "${HOME_DIR}/.local/share/gemma-studio" 2>/dev/null || true
+# 6. Ownership fix for UID 1000 (keep plugins readable by Decky root daemon + user)
+chown -R "${USER_NAME}:${USER_NAME}" \
+    "${HB}/themes" "${HB}/data" "${HB}/settings" \
+    "${HOME_DIR}/.local/share/Steam/config/uioverrides" \
+    "${DESKTOP_DIR}/Gemma-Studio.desktop" \
+    "${DESKTOP_DIR}/GemmaTurbo-Updater.desktop" \
+    "${HOME_DIR}/.config/gemmaturbo" \
+    "${HOME_DIR}/.local/share/gemma-studio" 2>/dev/null || true
+
+# 7. Remove any leftover Firefox shortcuts & set Chromium as default browser
+rm -f "${DESKTOP_DIR}"/*[Ff]irefox*.desktop "${HOME_DIR}/.local/share/applications"/*[Ff]irefox*.desktop 2>/dev/null || true
+if [[ -f /usr/share/applications/google-gemini.desktop ]]; then
+    cp -f /usr/share/applications/google-gemini.desktop "${DESKTOP_DIR}/Gemini.desktop"
+    chmod +x "${DESKTOP_DIR}/Gemini.desktop"
+    chown "${USER_NAME}:${USER_NAME}" "${DESKTOP_DIR}/Gemini.desktop" 2>/dev/null || true
+fi
+mkdir -p "${HOME_DIR}/.config"
+cp -f /etc/xdg/mimeapps.list "${HOME_DIR}/.config/mimeapps.list" 2>/dev/null || true
+chown "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.config/mimeapps.list" 2>/dev/null || true
+
+echo "[gemmaturbo-user-sync] Complete."

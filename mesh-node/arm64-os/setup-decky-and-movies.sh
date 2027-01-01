@@ -1,6 +1,6 @@
 #!/bin/sh
 # GemmaTurbo OS v4.4.0 — Automated Decky Loader, CSS Loader Themes & Boot/Close Animation Installer
-# Installs Armada System UI v1.5.1, Clean Console Home v1.5.0, and 1080p 60fps VP9+Opus Boot & Close Movies.
+# Installs GemmaTurbo System UI v1.5.1, Clean Console Home v1.5.0, and 1080p 60fps VP9+Opus Boot & Close Movies.
 set -eu
 
 NODE_DIR="${GEMMA_NODE_DIR:-$HOME/.local/share/gemma-node}"
@@ -77,7 +77,7 @@ install_css_loader_plugin() {
 }
 
 install_gemma_css_themes() {
-  echo "[Themes] Installing Armada System UI v1.5.1 & Clean Console Home v1.5.0 into $HB_THEMES ..."
+  echo "[Themes] Installing GemmaTurbo System UI v1.5.1 & Clean Console Home v1.5.0 into $HB_THEMES ..."
   if [ ! -w "$HB_THEMES" ] && command -v sudo >/dev/null 2>&1; then
     sudo mkdir -p "$HB_THEMES" || true
     sudo chown -R "$(id -un):$(id -gn)" "$HB_THEMES" 2>/dev/null || true
@@ -93,7 +93,7 @@ install_gemma_css_themes() {
   if [ ! -f "$CFG_USER" ]; then
     cat > "$CFG_USER" << 'JSONCFG'
 {
-  "Armada System UI": {
+  "GemmaTurbo System UI": {
     "enabled": true,
     "Color Theme": "Obsidian",
     "Dark Mode": "Yes",
@@ -115,7 +115,7 @@ JSONCFG
   if command -v sudo >/dev/null 2>&1; then
     sudo systemctl restart plugin_loader 2>/dev/null || true
   fi
-  echo "[OK] Installed Armada System UI v1.5.1 + Clean Console Home v1.5.0."
+  echo "[OK] Installed GemmaTurbo System UI v1.5.1 + Clean Console Home v1.5.0."
 }
 
 install_gemma_movies() {
