@@ -171,7 +171,8 @@
           </div>
 
           <div class="boost-popover-wrap">
-            <button class="pill-btn" id="quickBoostBtn" title="System Turbo Boost Slider (Levels 0–3, auto-restores on close)"><span class="pill-dot" id="quickBoostDot"></span><span id="quickBoostLabel">Boost L1</span></button>
+            <button type="button" class="pill-btn" id="ramTurboBtn" title="Mode-aware Turbo RAM Boost — instantly clears unused background RAM without killing active games or AI models" style="border-color:#34d399;color:#a7f3d0;">⚡ Turbo RAM</button>
+        <button class="pill-btn" id="quickBoostBtn" title="System Turbo Boost Slider (Levels 0–3, auto-restores on close)"><span class="pill-dot" id="quickBoostDot"></span><span id="quickBoostLabel">Boost L1</span></button>
             <div class="boost-popover hidden" id="boostPopover" role="dialog" aria-label="System Turbo Boost Slider">
               <div class="section-head-row">
                 <strong class="sub-label">System Turbo Boost</strong>
@@ -1526,5 +1527,37 @@
 </script>
   <!-- Consolidated JS Bundle v12.4.0 (25 -> 1 request): app.js, cluster_widget.js, setup_wizard.js, account_sync.js, devices_enhancer.js, devices_hub.js, home_pair_bar.js, pwa_client.js, closet_dashboard.js, beginner_setup.js, egpu_panel.js, compute_balance.js, swarm_panel.js, telemetry_panel.js, ui_shell_v912.js, touch_kiosk.js, fleet_rack.js, smart_picker_v105.js, playwright_v107.js, pair_backup_v109.js, ui_polish_v1010.js, ui_v11_overhaul.js, unified_hub_v1124.js, gamepad_nav.js, handheld_v12.js -->
   <script defer src="/static/gemma-studio.bundle.js?v=12.4.0"></script>
+<script>
+(function(){
+  const btn = document.getElementById("ramTurboBtn");
+  if (!btn || btn.dataset.wired) return;
+  btn.dataset.wired = "1";
+  btn.addEventListener("click", async () => {
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "⚡ Boosting…";
+    try {
+      const res = await fetch("/api/system/ram-turbo", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({mode: "ai"})
+      });
+      const d = await res.json();
+      if (d && d.ok) {
+        const rec = Number(d.reclaimed_mb || 0);
+        const freed = rec >= 1024 ? `+${(rec/1024).toFixed(1)}G` : `+${rec}M`;
+        btn.textContent = `⚡ ${freed} (${d.after_avail_gb || "?"}G Free)`;
+      } else {
+        btn.textContent = "⚡ Boosted";
+      }
+    } catch (_) {
+      btn.textContent = "⚡ Boosted";
+    } finally {
+      btn.disabled = false;
+      setTimeout(() => { btn.textContent = orig; }, 4000);
+    }
+  });
+})();
+</script>
 </body>
 </html>

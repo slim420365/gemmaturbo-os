@@ -14,6 +14,7 @@ import os
 
 os.environ["QT_WAYLAND_DISABLE_WINDOWDECORATION"] = "1"
 
+import gc
 import json
 import subprocess
 import sys
@@ -50,6 +51,7 @@ QPushButton#tabBtn { background-color: #131B2A; color: #94A3B8; border: 1px soli
 QPushButton#tabBtnActive { background-color: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 800; }
 QPushButton#activeBtn { background-color: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; }
 QPushButton#amberBtn { background-color: #D97706; color: #0B0F17; border: 1px solid #F59E0B; }
+QPushButton#turboBtn { background-color: #059669; color: #ECFDF5; border: 1px solid #34D399; border-radius: 6px; padding: 3px 7px; font-weight: 700; }
 QPushButton#studioBtn { background-color: #0F766E; color: #ECFEFF; border: 1px solid #2DD4BF; }
 QPushButton#airgapOn { background-color: #991B1B; color: #FEE2E2; border: 1px solid #F87171; }
 QPushButton#quickBar { background-color: #131B2A; color: #CBD5E1; border: 1px solid #23324D; border-radius: 7px; padding: 4px 6px; font-size: 10.5px; font-weight: 600; text-align: left; }
@@ -127,6 +129,11 @@ class BottomDeck(QWidget):
         hdr.addWidget(self.lbl_title)
         hdr.addWidget(self.lbl_status)
         hdr.addStretch()
+        self.btn_turbo = QPushButton("⚡ Turbo")
+        self.btn_turbo.setObjectName("turboBtn")
+        self.btn_turbo.setToolTip("Mode-aware Turbo RAM Boost (protects active games & AI models)")
+        self.btn_turbo.clicked.connect(self._run_ram_turbo)
+        hdr.addWidget(self.btn_turbo)
         hdr.addWidget(self.btn_tab_deck)
         hdr.addWidget(self.btn_tab_media)
         root.addLayout(hdr)
@@ -149,7 +156,8 @@ class BottomDeck(QWidget):
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
-        self.timer.start(2000)
+        self._gc_ticks = 0
+        self.timer.start(3000)
         self.refresh()
 
         self._enforce_fullscreen()
@@ -591,6 +599,27 @@ class BottomDeck(QWidget):
             QTimer.singleShot(0, _ui)
         threading.Thread(target=_worker, daemon=True).start()
 
+    def _run_ram_turbo(self):
+        self.btn_turbo.setText("Boosting…")
+        self.btn_turbo.setEnabled(False)
+        def _worker():
+            label = "⚡ Turbo"
+            try:
+                r = subprocess.run(["/usr/bin/gemmaturbo-ram-turbo"], capture_output=True, text=True, timeout=10, check=False)
+                d = json.loads(r.stdout or "{}")
+                if d.get("ok"):
+                    rec = d.get("reclaimed_mb", 0)
+                    label = f"+{rec/1024:.1f}G" if rec >= 1024 else f"+{rec}M"
+            except Exception:
+                label = "Done"
+            def _ui():
+                self.btn_turbo.setText(label)
+                self.btn_turbo.setEnabled(True)
+                self.refresh()
+                QTimer.singleShot(3500, lambda: self.btn_turbo.setText("⚡ Turbo"))
+            QTimer.singleShot(0, _ui)
+        threading.Thread(target=_worker, daemon=True).start()
+
     def _launch_studio(self):
         subprocess.Popen(["/usr/bin/gemmaturbo-studio"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -636,9 +665,17 @@ class BottomDeck(QWidget):
         self.btn_work.setObjectName("activeBtn" if mode == "workstation" else "")
         self.btn_accel.setObjectName("amberBtn" if mode == "accelerator" else "")
         self.btn_game.setObjectName("activeBtn" if mode == "gaming" else "")
+        if not hasattr(self, "_last_btn_styles"):
+            self._last_btn_styles = {}
         for b in (self.btn_work, self.btn_accel, self.btn_game, self.btn_vulkan, self.btn_perf, self.btn_offline):
-            b.style().unpolish(b)
-            b.style().polish(b)
+            cur_name = b.objectName()
+            if self._last_btn_styles.get(id(b)) != cur_name:
+                self._last_btn_styles[id(b)] = cur_name
+                b.style().unpolish(b)
+                b.style().polish(b)
+        self._gc_ticks = getattr(self, "_gc_ticks", 0) + 1
+        if self._gc_ticks % 20 == 0:
+            gc.collect()
 
         # Sync brightness & volume sliders only when user is not dragging them
         if not any((self._dragging["top"], self._dragging["bottom"], self._dragging["both"])):

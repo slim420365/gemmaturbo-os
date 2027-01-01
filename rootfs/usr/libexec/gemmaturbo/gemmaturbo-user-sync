@@ -195,3 +195,31 @@ cp -f /etc/xdg/mimeapps.list "${HOME_DIR}/.config/mimeapps.list" 2>/dev/null || 
 chown "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.config/mimeapps.list" 2>/dev/null || true
 
 echo "[gemmaturbo-user-sync] Complete."
+
+# 5. Seed user Pro Controller profile & mirror Studio <-> Bench credentials on boot
+mkdir -p "${HOME_DIR}/.config/gemmaturbo" "${HOME_DIR}/.gemma-bench"
+if [[ -f /etc/gemmaturbo/controller-profile.json && ! -f "${HOME_DIR}/.config/gemmaturbo/controller-profile.json" ]]; then
+    cp -f /etc/gemmaturbo/controller-profile.json "${HOME_DIR}/.config/gemmaturbo/controller-profile.json"
+    chown -R "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.config/gemmaturbo" || true
+fi
+if [[ -f "${HOME_DIR}/.gemma-studio/advisor_config.json" ]]; then
+    python3 - "${HOME_DIR}" << 'PYEOF' || true
+import json, sys
+from pathlib import Path
+home = Path(sys.argv[1])
+adv_p = home / ".gemma-studio/advisor_config.json"
+bench_p = home / ".gemma-bench/config.json"
+try:
+    adv = json.loads(adv_p.read_text(encoding="utf-8"))
+    key = str(adv.get("gemini_api_key") or "").strip()
+    if key:
+        bench_p.parent.mkdir(parents=True, exist_ok=True)
+        bcfg = json.loads(bench_p.read_text(encoding="utf-8")) if bench_p.is_file() else {}
+        if bcfg.get("gemini_api_key") != key:
+            bcfg["gemini_api_key"] = key
+            bench_p.write_text(json.dumps(bcfg, indent=2) + "\n", encoding="utf-8")
+except Exception:
+    pass
+PYEOF
+    chown -R "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.gemma-bench" || true
+fi

@@ -1,9 +1,9 @@
 {
-  "suite": "12.18.0",
-  "studio": "12.18.0",
-  "bench": "5.13.0",
-  "os_version": "6.3.0",
-  "gemmaturbo_os": "6.3.0",
-  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.3.0",
-  "notes": "Gemma Suite v12.18.0 (Studio v12.18.0 + Bench v5.13.0) + GemmaTurbo OS v6.3.0: Upgrades base image to official Fedora 44 ARM64 bootc (Linux 7.3.x with native mainline AYN Thor dual-OLED drivers ch13726a & icna35xx, Adreno 740, Wi-Fi 7, Awinic audio, touchscreens & RGB), fixes AYN-Thor-tplg.bin topology symlink, adds Thor bootc kargs, dedicated taskbar-free Bottom Screen shell (zero Wayland 'W' icon via KWin rules), smart Steam-Deck-style power/lid s2idle suspend with auto-headless AI Accelerator lid guard, and GemmaTurbo Pro Controller Studio (direct rsinput kernel calibration + 72-sector polar circularity normalization + custom stick/trigger curves + Desktop Mode controller navigation + programmable Short/Double/Long AYN button in Desktop & Game Mode)."
+  "suite": "12.19.0",
+  "studio": "12.19.0",
+  "bench": "5.14.0",
+  "os_version": "6.4.0",
+  "gemmaturbo_os": "6.4.0",
+  "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.4.0",
+  "notes": "Gemma Suite v12.19.0 (Studio v12.19.0 + Bench v5.14.0) + GemmaTurbo OS v6.4.0: Deep RAM optimization (tuned Linux VM cache pressure, Baloo indexer off, Ollama Q8_0 KV cache + Flash Attention + single-model cap, and Bottom Deck zero-churn polling) plus an omnipresent Mode-Aware Turbo RAM Boost button in the Bottom Deck, Gemma Studio top bar, Steam Game Mode Decky Quick Access Menu, and programmable AYN button."
 }

@@ -1,14 +1,30 @@
 {
-  "version": "12.18.0",
-  "tag": "v12.18.0",
-  "studio_version": "12.18.0",
-  "bench_version": "5.13.0",
-  "os_version": "6.3.0",
-  "notes": "Gemma Suite v12.18.0 (Studio v12.18.0 + Bench v5.13.0) + GemmaTurbo OS v6.3.0: Upgrades base image to official Fedora 44 ARM64 bootc (Linux 7.3.x with native mainline AYN Thor dual-OLED drivers ch13726a & icna35xx, Adreno 740, Wi-Fi 7, Awinic audio, touchscreens & RGB), fixes AYN-Thor-tplg.bin topology symlink, adds Thor bootc kargs, dedicated taskbar-free Bottom Screen shell (zero Wayland 'W' icon via KWin rules), smart Steam-Deck-style power/lid s2idle suspend with auto-headless AI Accelerator lid guard, and GemmaTurbo Pro Controller Studio (direct rsinput kernel calibration + 72-sector polar circularity normalization + custom stick/trigger curves + Desktop Mode controller navigation + programmable Short/Double/Long AYN button in Desktop & Game Mode).",
+  "version": "12.19.0",
+  "tag": "v12.19.0",
+  "studio_version": "12.19.0",
+  "bench_version": "5.14.0",
+  "os_version": "6.4.0",
+  "notes": "Gemma Suite v12.19.0 (Studio v12.19.0 + Bench v5.14.0) + GemmaTurbo OS v6.4.0: Deep RAM optimization (tuned Linux VM cache pressure, Baloo indexer off, Ollama Q8_0 KV cache + Flash Attention + single-model cap, and Bottom Deck zero-churn polling) plus an omnipresent Mode-Aware Turbo RAM Boost button in the Bottom Deck, Gemma Studio top bar, Steam Game Mode Decky Quick Access Menu, and programmable AYN button.",
   "artifacts": {
-    "gemma-studio-v12.18.0.zip": "cee97a3b50667763af9edbbac16b4d6cacb159afb7e2ec937128f92f45d237c0",
-    "gemma-bench-v5.13.0.zip": "97b6b12c83f54cb55866213370c478883947050e830f3af694ef77491befb8ba",
-    "gemmaturbo-os-v6.3.0-arm64.zip": "d112a81d2d7b213ed7ef2f1b2fa63666fe9c6b18d0ff7f7e103fa155f917bce1",
-    "gemma-node-overlay-v12.18.0.tar.gz": "3608620a7dbeb61a797bb4e23aad445bffb31f71abf4ed9dc8d1a6ecce1c392f"
+    "studio": {
+      "file": "gemma-studio-v12.19.0.zip",
+      "sha256": "6a4916987e8cad9230ad6a1fb0f0e8587691826233ff18fd27ed8d4998884d66",
+      "bytes": 4787135
+    },
+    "bench": {
+      "file": "gemma-bench-v5.14.0.zip",
+      "sha256": "4160763a42fe3d854a4ba2100bb9e45d99692ea47cb820ad45ceb2f77fb05ac3",
+      "bytes": 358842
+    },
+    "os": {
+      "file": "gemmaturbo-os-v6.4.0-arm64.zip",
+      "sha256": "24d11051ac6f436eabe189265f44d668b9629543a4502ce2d31b49db4b22cbc4",
+      "bytes": 7414618
+    },
+    "node_overlay": {
+      "file": "gemma-node-overlay-v12.19.0.tar.gz",
+      "sha256": "558e5e301de6b50ca244155396a3c60b68c5fd95969219be1d31da0b539b40ac",
+      "bytes": 2849816
+    }
   }
 }

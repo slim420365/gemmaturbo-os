@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Turbo RAM Boost
+Comment=Instantly reclaim non-essential RAM without closing active games or AI models
+Exec=/usr/bin/gemmaturbo-ram-turbo
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Utility;

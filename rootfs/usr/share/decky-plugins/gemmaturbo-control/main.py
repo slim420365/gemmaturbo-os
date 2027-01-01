@@ -83,3 +83,16 @@ class Plugin:
             subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return {"ok": True}
         return await asyncio.to_thread(_do)
+
+async def turbo_ram(self):
+    def _do():
+        r = _run_as_uid1000(["/usr/bin/gemmaturbo-ram-turbo", "gaming"])
+        try:
+            return json.loads(r.stdout)
+        except Exception:
+            return {"ok": False, "error": r.stderr.strip() or "turbo failed"}
+    res = await asyncio.to_thread(_do)
+    st = await self.get_status()
+    if isinstance(st, dict):
+        st["turbo_result"] = res
+    return st

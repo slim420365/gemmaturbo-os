@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+  exec sudo -n /usr/libexec/gemmaturbo/gemmaturbo-ram-turbo "$@"
+else
+  exec /usr/libexec/gemmaturbo/gemmaturbo-ram-turbo "$@"
+fi

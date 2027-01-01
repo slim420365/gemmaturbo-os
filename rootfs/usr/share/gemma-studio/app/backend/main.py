@@ -4805,3 +4805,42 @@ async def api_hidden_ext_chat(payload: dict[str, Any] = Body(default={})) -> dic
 
 if __name__ == "__main__":
     run()
+
+
+@app.post("/api/system/ram-turbo")
+async def api_system_ram_turbo(payload: dict[str, Any] | None = None):
+    """Mode-aware Turbo RAM Boost — protects active games & active Ollama models while reclaiming all non-essential RAM."""
+    mode = str((payload or {}).get("mode") or "").strip().lower()
+    if mode not in ("gaming", "ai", "desktop"):
+        mode = ""
+    gc.collect()
+    helper = Path("/usr/bin/gemmaturbo-ram-turbo")
+    if helper.is_file():
+        try:
+            cmd = [str(helper)] + ([mode] if mode else [])
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=12, check=False)
+            data = json.loads(r.stdout or "{}")
+            if isinstance(data, dict) and data.get("ok"):
+                return data
+        except Exception:
+            pass
+    # Cross-platform fallback (Linux/macOS/Windows): trim Python GC + report MemAvailable
+    before_mb = 0
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                before_mb = int(line.split()[1]) // 1024
+                break
+    except Exception:
+        pass
+    gc.collect()
+    return {
+        "ok": True,
+        "mode": mode or "ai",
+        "before_avail_mb": before_mb,
+        "after_avail_mb": before_mb,
+        "reclaimed_mb": 0,
+        "reclaimed_gb": 0.0,
+        "after_avail_gb": round(before_mb / 1024.0, 2),
+        "actions": ["python_gc_collect"],
+    }

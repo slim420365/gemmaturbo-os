@@ -50,6 +50,13 @@
             `Bat ${bat.capacity || "--"}% (${bat.watts || 0}W) · RAM ${mem.available_gb || "--"}G Free`,
             st && st.tailscale_ip ? R.createElement("div", null, `Tailscale: ${st.tailscale_ip}`) : null
           )
+        ),
+        R.createElement(PanelSectionRow, null,
+          R.createElement(ButtonItem, {
+            onClick: () => callBackend("turbo_ram").then(d => d && setSt(d)).catch(() => {})
+          }, st && st.turbo_result && st.turbo_result.ok
+            ? `⚡ Turbo RAM (+${st.turbo_result.reclaimed_mb >= 1024 ? (st.turbo_result.reclaimed_mb/1024).toFixed(1) + "G" : st.turbo_result.reclaimed_mb + "M"} Freed)`
+            : "⚡ Turbo RAM Boost (Keep Game Safe)")
         )
       ),
       R.createElement(PanelSection, {title: "Dual OLED Brightness & Audio"},

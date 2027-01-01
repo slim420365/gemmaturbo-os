@@ -34,7 +34,7 @@ ACCOUNT_META_PATH = STUDIO_HOME / "profile_account.json"
 DEFAULT_SYNC_DIR = Path.home() / "GemmaStudioSync"
 DEFAULT_SYNC_FILE = DEFAULT_SYNC_DIR / "profile_vault.enc"
 
-ALL_CATEGORIES = ("api_keys", "oauth_certs", "mesh_config", "ui_prefs", "setup_state")
+ALL_CATEGORIES = ("api_keys", "oauth_certs", "mesh_config", "ui_prefs", "setup_state", "controller_profile", "bench_config")
 PAIR_TTL_SECONDS = 600  # 10 minutes
 PBKDF2_ITERATIONS = 200_000
 
@@ -352,6 +352,21 @@ def collect_local_profile(
     if "setup_state" in chosen:
         data["setup_state"] = _read_json_safe(STUDIO_HOME / "initial_setup.json")
 
+    if "controller_profile" in chosen:
+        ctrl_user = Path.home() / ".config/gemmaturbo/controller-profile.json"
+        ctrl_sys = Path("/etc/gemmaturbo/controller-profile.json")
+        ctrl_data = _read_json_safe(ctrl_user) or _read_json_safe(ctrl_sys)
+        if ctrl_data:
+            data["controller_profile"] = ctrl_data
+
+    if "bench_config" in chosen:
+        bench_cfg = (
+            _read_json_safe(Path.home() / ".gemma-bench/config.json")
+            or _read_json_safe(Path.home() / ".config/gemma-bench/config.json")
+        )
+        if bench_cfg:
+            data["bench_config"] = bench_cfg
+
     return data
 
 
@@ -374,6 +389,8 @@ def apply_profile_data(
         "ui_prefs_count": 0,
         "local_storage_keys": 0,
         "setup_synced": False,
+        "controller_synced": False,
+        "bench_synced": False,
     }
     local_storage_out: dict[str, Any] = {}
 
@@ -441,6 +458,41 @@ def apply_profile_data(
         )
         parity_summary["setup_synced"] = True
         applied.append("setup_state")
+
+    if "controller_profile" in allowed and isinstance(data.get("controller_profile"), dict) and data["controller_profile"]:
+        ctrl_dir = Path.home() / ".config/gemmaturbo"
+        ctrl_dir.mkdir(parents=True, exist_ok=True)
+        (ctrl_dir / "controller-profile.json").write_text(
+            json.dumps(data["controller_profile"], indent=2) + "\n", encoding="utf-8"
+        )
+        parity_summary["controller_synced"] = True
+        applied.append("controller_profile")
+
+    if "bench_config" in allowed and isinstance(data.get("bench_config"), dict) and data["bench_config"]:
+        bench_dir = Path.home() / ".gemma-bench"
+        bench_dir.mkdir(parents=True, exist_ok=True)
+        bpath = bench_dir / "config.json"
+        bcfg = _read_json_safe(bpath)
+        bcfg.update(data["bench_config"])
+        bpath.write_text(json.dumps(bcfg, indent=2) + "\n", encoding="utf-8")
+        parity_summary["bench_synced"] = True
+        applied.append("bench_config")
+
+    # Keep Gemma Bench API key & mesh peers synonymous with Studio after any sync
+    try:
+        adv = _read_json_safe(STUDIO_HOME / "advisor_config.json")
+        gkey_sync = str(adv.get("gemini_api_key") or "").strip()
+        if gkey_sync:
+            bench_dir = Path.home() / ".gemma-bench"
+            bench_dir.mkdir(parents=True, exist_ok=True)
+            bpath = bench_dir / "config.json"
+            bcfg = _read_json_safe(bpath)
+            if not bcfg.get("gemini_api_key"):
+                bcfg["gemini_api_key"] = gkey_sync
+                bpath.write_text(json.dumps(bcfg, indent=2) + "\n", encoding="utf-8")
+                parity_summary["bench_synced"] = True
+    except Exception:
+        pass
 
     return {
         "applied_categories": applied,
