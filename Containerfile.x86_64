@@ -79,3 +79,48 @@ RUN set -euo pipefail; \
     if [ "${FLAVOR}" = "x86_64-handheld" ]; then \
         python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py /usr/share/decky-plugins || true; \
     fi
+
+# 5. De-branding, Single-Updater Cleanup, and Legion Go / x86_64 Hardware Optimizations
+RUN set -euo pipefail; \
+    if [ -f /usr/lib/os-release ]; then \
+        sed -i \
+            -e "s|^NAME=.*|NAME=\"GemmaTurbo OS\"|" \
+            -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"GemmaTurbo OS ${OS_VER} (${FLAVOR})\"|" \
+            -e "s|^VARIANT=.*|VARIANT=\"GemmaTurbo OS (${FLAVOR})\"|" \
+            -e "s|^VARIANT_ID=.*|VARIANT_ID=\"gemmaturbo-${FLAVOR}\"|" \
+            -e "s|^HOME_URL=.*|HOME_URL=\"https://github.com/slim420365/gemmaturbo-os\"|" \
+            /usr/lib/os-release; \
+    fi; \
+    for unit in uupd.timer uupd.service rpm-ostreed-automatic.timer \
+                bootc-fetch-apply-updates.timer bootc-fetch-apply-updates.service; do \
+        systemctl mask "$unit" 2>/dev/null || true; \
+    done; \
+    for f in /usr/share/applications/system-update*.desktop \
+             /usr/share/applications/bazzite-portal*.desktop \
+             /usr/share/applications/bazzite-docs*.desktop \
+             /usr/share/applications/bazzite-hardware-helper*.desktop \
+             /usr/share/applications/aurora-docs*.desktop \
+             /usr/share/applications/aurora-portal*.desktop \
+             /usr/share/applications/ujust*.desktop; do \
+        [ -f "$f" ] || continue; \
+        if grep -q '^NoDisplay=' "$f"; then \
+            sed -i 's|^NoDisplay=.*|NoDisplay=true|' "$f"; \
+        else \
+            printf '\nNoDisplay=true\n' >> "$f"; \
+        fi; \
+    done; \
+    mkdir -p /etc/udev/rules.d /etc/sysctl.d /etc/environment.d /etc/NetworkManager/conf.d /etc/systemd/zram-generator.conf.d; \
+    printf 'ACTION=="add", SUBSYSTEM=="thunderbolt", ATTR{authorized}=="0", ATTR{authorized}="1"\n' \
+        > /etc/udev/rules.d/99-gemmaturbo-thunderbolt.rules; \
+    printf 'ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"\n' \
+        > /etc/udev/rules.d/60-gemmaturbo-nvme-scheduler.rules; \
+    printf 'vm.vfs_cache_pressure=50\nvm.page-cluster=0\nvm.swappiness=10\n' \
+        > /etc/sysctl.d/99-gemmaturbo-perf.conf; \
+    if [ "${FLAVOR}" = "x86_64-handheld" ]; then \
+        printf 'OLLAMA_VULKAN=1\nOLLAMA_FLASH_ATTENTION=1\nOLLAMA_KV_CACHE_TYPE=q8_0\nHSA_OVERRIDE_GFX_VERSION=11.0.0\n' \
+            > /etc/environment.d/90-gemmaturbo-handheld.conf; \
+        printf '[connection]\nwifi.powersave = 2\n' \
+            > /etc/NetworkManager/conf.d/99-gemmaturbo-wifi-powersave.conf; \
+        printf '[zram0]\nzram-size = min(ram, 8192)\ncompression-algorithm = zstd\n' \
+            > /etc/systemd/zram-generator.conf.d/99-gemmaturbo-zram.conf; \
+    fi
