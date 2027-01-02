@@ -2,7 +2,7 @@
   "suite_version": "12.19.3",
   "studio_version": "12.19.3",
   "bench_version": "5.14.3",
-  "os_version": "6.4.3",
+  "os_version": "6.4.4",
   "gemmaturbo_os_version": "6.4.3",
   "bootc_image": "ghcr.io/slim420365/gemmaturbo-os:v6.4.3"
 }

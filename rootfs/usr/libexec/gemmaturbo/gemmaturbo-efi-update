@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""GemmaTurbo OS v6.4.4 — Native OpenABL v1.2 BLS & Raw ARM64 Image ESP Syncer."""
+import glob
+import gzip
+import os
+import shutil
+import struct
+import subprocess
+import sys
+
+ESP = os.environ.get("ESP", "/boot/efi")
+BOOTROOT = os.environ.get("BOOTROOT", "/boot")
+
+
+def read_bls(path):
+    d = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if " " in line:
+                k, v = line.split(" ", 1)
+                d[k] = v
+    return d
+
+
+def unwrap_to_raw_arm64(src, dst):
+    with open(src, "rb") as f:
+        raw = f.read()
+    if raw[0x38:0x3C] == b"ARMd":
+        out = raw
+    elif raw[:2] == bytes([0x1F, 0x8B]):
+        out = gzip.decompress(raw)
+    elif raw[:2] == b"MZ" and raw[4:8] == b"zimg":
+        poff, psize = struct.unpack_from("<II", raw, 8)
+        comp = raw[0x18:0x20].split(bytes([0]), 1)[0].decode("ascii", "ignore")
+        payload = raw[poff : poff + psize]
+        if comp == "zstd":
+            out = subprocess.check_output(["zstd", "-dc"], input=payload)
+        elif comp == "gzip":
+            out = gzip.decompress(payload)
+        else:
+            raise RuntimeError(f"Unsupported zboot compression: {comp}")
+    else:
+        raise RuntimeError(f"Unrecognized kernel header: {raw[:16].hex()}")
+    if out[0x38:0x3C] != b"ARMd":
+        raise RuntimeError("Unwrapped kernel lacks ARM64 Image magic")
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if os.path.isfile(dst) and os.path.getsize(dst) == len(out):
+        with open(dst, "rb") as cur:
+            if cur.read() == out:
+                return
+    tmp = dst + ".new"
+    with open(tmp, "wb") as f:
+        f.write(out)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, dst)
+
+
+def copy_if_changed(src, dst):
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if os.path.isfile(dst) and os.path.getsize(dst) == os.path.getsize(src):
+        with open(src, "rb") as a, open(dst, "rb") as b:
+            if a.read() == b.read():
+                return
+    tmp = dst + ".new"
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dst)
+
+
+def main():
+    if not os.path.ismount(ESP):
+        print(f"gemmaturbo-efi-update: {ESP} is not mounted; skipping", file=sys.stderr)
+        return 1
+
+    bls_files = sorted(glob.glob(f"{BOOTROOT}/loader/entries/ostree-*.conf"))
+    if not bls_files:
+        print("gemmaturbo-efi-update: no BLS entries found", file=sys.stderr)
+        return 1
+
+    esp_ostree = f"{ESP}/ostree"
+    if os.path.isdir(esp_ostree):
+        for name in os.listdir(esp_ostree):
+            if not os.path.exists(f"{BOOTROOT}/ostree/{name}"):
+                shutil.rmtree(os.path.join(esp_ostree, name), ignore_errors=True)
+
+    written_entries = set()
+    entries_dir = f"{ESP}/loader/entries"
+    os.makedirs(entries_dir, exist_ok=True)
+
+    def bls_ver(p):
+        try:
+            return int(read_bls(p).get("version", "0"))
+        except ValueError:
+            return 0
+
+    best_file = max(bls_files, key=bls_ver)
+
+    for p in bls_files:
+        d = read_bls(p)
+        k_rel = d["linux"].removeprefix("/boot/")
+        i_rel = d["initrd"].removeprefix("/boot/")
+        deploy_rel = os.path.dirname(k_rel)
+
+        unwrap_to_raw_arm64(f"{BOOTROOT}/{k_rel}", f"{ESP}/{k_rel}")
+        copy_if_changed(f"{BOOTROOT}/{i_rel}", f"{ESP}/{i_rel}")
+
+        src_dtb = f"{BOOTROOT}/{deploy_rel}/dtb/qcom/qcs8550-ayn-thor.dtb"
+        if os.path.isfile(src_dtb):
+            copy_if_changed(src_dtb, f"{ESP}/{deploy_rel}/dtb/qcom/qcs8550-ayn-thor.dtb")
+            if p == best_file:
+                copy_if_changed(src_dtb, f"{ESP}/dtbs/qcom/qcs8550-ayn-thor.dtb")
+
+        title = d.get("title", "GemmaTurbo OS").split(" (ostree:")[0]
+        if p != best_file:
+            title += " (Rollback)"
+        ver = d.get("version", "1")
+        out_name = f"gemmaturbo-{os.path.basename(p)}"
+        written_entries.add(out_name)
+
+        conf = (
+            f"title {title}\n"
+            f"version {ver}\n"
+            f"options {d['options']}\n"
+            f"linux /{k_rel}\n"
+            f"initrd /{i_rel}\n"
+            f"fdtdir /boot/{deploy_rel}/dtb\n"
+        )
+        out_path = os.path.join(entries_dir, out_name)
+        tmp = out_path + ".new"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(conf)
+        os.replace(tmp, out_path)
+
+    for existing in os.listdir(entries_dir):
+        if existing.endswith(".conf") and existing not in written_entries:
+            os.remove(os.path.join(entries_dir, existing))
+
+    loader_conf = f"{ESP}/loader/loader.conf"
+    with open(loader_conf + ".new", "w", encoding="utf-8") as f:
+        f.write("timeout 3\neditor no\ndefault gemmaturbo-*\n")
+    os.replace(loader_conf + ".new", loader_conf)
+    os.sync()
+    print(f"gemmaturbo-efi-update: synced {len(written_entries)} OpenABL entries cleanly")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

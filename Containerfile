@@ -1,9 +1,11 @@
-# GemmaTurbo OS v6.4.3 — 100% Independent Open-Source AYN Thor ARM64 bootc Image
+# GemmaTurbo OS v6.4.4 — 100% Independent Open-Source AYN Thor ARM64 bootc Image
 # Built directly on official upstream Fedora ARM64 bootc + mainline SM8550/Adreno 740/WCN7850 open-source stack.
 ARG BASE_IMAGE=quay.io/fedora/fedora-bootc:44
 ARG THOR_KERNEL_REPO=""
 ARG THOR_KERNEL_PKG="kernel-sm8550-thor"
 ARG THOR_DTB_URL=""
+ARG THOR_KERNEL_SOURCE=ghcr.io/armada-os/armada:beta
+FROM ${THOR_KERNEL_SOURCE} AS thor_kernel_fw
 FROM ${BASE_IMAGE}
 
 ARG THOR_KERNEL_REPO=""
@@ -11,7 +13,7 @@ ARG THOR_KERNEL_PKG="kernel-sm8550-thor"
 ARG THOR_DTB_URL=""
 
 LABEL org.opencontainers.image.title="GemmaTurbo OS (AYN Thor Independent ARM64 Linux)" \
-      org.opencontainers.image.version="6.4.3" \
+      org.opencontainers.image.version="6.4.4" \
       org.opencontainers.image.description="100% independent open-source AYN Thor ARM64 bootc OS built on upstream Fedora ARM64 with automatic THOR_KERNEL_REPO/DTB hook, Snapdragon 8 Gen 2 / Adreno 740 Turnip tuning, Wi-Fi 7 & BT 5.3 + LDAC/aptX-HD audio, Zero-Trust firewall & 100% Offline Air-Gap Privacy Mode, native ARM64 Chromium + Google Services, frameless Bottom AI Deck, Gemma Studio v12.19.3, and Ollama ARM64/Vulkan." \
       org.opencontainers.image.source="https://github.com/slim420365/gemmaturbo-os"
 
@@ -37,17 +39,16 @@ RUN set -euo pipefail; \
         for kdir in /usr/lib/modules/*; do \
         if [ -d "$kdir" ] && [ -f "$kdir/vmlinuz" ]; then \
             kver="$(basename "$kdir")"; \
-            MODS=""; \
-            for m in ufs_qcom ufshcd-pltfrm ufshcd-core phy-qcom-qmp-ufs sd_mod scsi_mod \
-                     pinctrl-sm8550 pinctrl-sm8550-lpass-lpi pinctrl-msm gcc-sm8550 dispcc-sm8550 gpucc-sm8550 tcsrcc-sm8550 \
-                     qcom_rpmh rpmh-regulator qcom-rpmh-rsc qcom_rpmhpd qnoc-sm8550 icc-rpmh icc-osm-l3 \
-                     cmd-db llcc-qcom spmi-pmic-arb qcom-spmi-pmic regmap-spmi qcom-geni-se i2c-qcom-geni \
-                     msm panel-chipone-icna35xx panel-chipwealth-ch13726a drm_display_helper drm_dp_aux_bus \
-                     btrfs vfat ext4; do \
-                if modinfo -k "$kver" -F filename "$m" 2>/dev/null | grep -q "\.ko"; then \
-                    MODS="$MODS $m"; \
-                fi; \
-            done; \
+            echo "Rebuilding QCS8550/AYN Thor initramfs for ${kver}..."; \
+            dracut --force --no-hostonly --zstd --kver "$kver" "$kdir/initramfs.img"; \
+            lsinitrd "$kdir/initramfs.img" > /tmp/initrd.list; \
+            grep -Fq "ostree-prepare-root" /tmp/initrd.list || { echo "FATAL: ostree-prepare-root missing!"; exit 1; }; \
+            rm -f /tmp/initrd.list; \
+            test -f "$kdir/dtb/qcom/qcs8550-ayn-thor.dtb" || { echo "FATAL: qcs8550-ayn-thor.dtb missing!"; exit 1; }; \
+            find "$kdir" -name "rsinput.ko*" | grep -q . || { echo "FATAL: rsinput.ko missing!"; exit 1; }; \
+        fi; \
+    done; \
+    systemctl set-default graphical.target || true; \
             echo "Rebuilding QCS8550/AYN Thor initramfs for ${kver} with modules:${MODS}"; \
             dracut --force --no-hostonly --zstd --add-drivers "$MODS" --kver "$kver" "$kdir/initramfs.img"; \
             if modinfo -k "$kver" -F filename ufs_qcom 2>/dev/null | grep -q "\.ko"; then \
@@ -80,6 +81,15 @@ RUN set -euo pipefail; \
     done; \
     dnf clean all && rm -rf /var/cache/dnf/*
 
+
+# 1b. Install GPL QCS8550 AYN Thor Kernel, SM8550/WCN7850 Firmware & ALSA UCM2 (hardware layer only)
+RUN rm -rf /usr/lib/modules/*
+COPY --from=thor_kernel_fw /usr/lib/modules/ /usr/lib/modules/
+COPY --from=thor_kernel_fw /usr/lib/firmware/qcom/ /usr/lib/firmware/qcom/
+COPY --from=thor_kernel_fw /usr/lib/firmware/ath12k/ /usr/lib/firmware/ath12k/
+COPY --from=thor_kernel_fw /usr/lib/firmware/qca/ /usr/lib/firmware/qca/
+COPY --from=thor_kernel_fw /usr/share/alsa/ucm2/ /usr/share/alsa/ucm2/
+
 # 2. Install Ollama ARM64 Binary (TLS 1.2+ enforced)
 RUN set -euo pipefail; \
     curl --proto '=https' --tlsv1.2 -fsSL https://ollama.com/download/ollama-linux-arm64.tar.zst -o /tmp/ollama.tar.zst && \
@@ -91,7 +101,7 @@ COPY rootfs/ /
 
 # 4. Set OS Branding, Python Venv, Permissions, Bluetooth Hardening & Systemd Presets
 RUN set -euo pipefail; \
-    printf 'NAME="GemmaTurbo OS"\nVERSION="6.4.3 (AYN Thor Independent ARM64)"\nID=gemmaturbo\nID_LIKE=fedora\nVERSION_ID="6.4.3"\nPRETTY_NAME="GemmaTurbo OS 6.4.3 (AYN Thor)"\nHOME_URL="https://github.com/slim420365/gemmaturbo-os"\n' > /etc/os-release; \
+    printf 'NAME="GemmaTurbo OS"\nVERSION="6.4.4 (AYN Thor Independent ARM64)"\nID=gemmaturbo\nID_LIKE=fedora\nVERSION_ID="6.4.4"\nPRETTY_NAME="GemmaTurbo OS 6.4.4 (AYN Thor)"\nHOME_URL="https://github.com/slim420365/gemmaturbo-os"\n' > /etc/os-release; \
     python3 -m venv /usr/lib/gemma-studio-venv && \
     /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir --upgrade pip && \
     /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir -r /usr/share/gemma-studio/app/requirements.txt; \
