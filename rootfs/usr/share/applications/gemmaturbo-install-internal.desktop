@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install GemmaTurbo OS to Internal Storage
+Comment=Safely reflash only the Linux UFS partition & OpenABL ESP (preserves Android)
+Exec=konsole -e sudo /usr/libexec/gemmaturbo/gemmaturbo-install-internal
+Icon=drive-harddisk
+Categories=System;Utility;
+Terminal=false

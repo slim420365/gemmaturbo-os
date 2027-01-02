@@ -1,4 +1,4 @@
-# GemmaTurbo OS v6.4.4 — 100% Independent Open-Source AYN Thor ARM64 bootc Image
+# GemmaTurbo OS v6.4.5 — 100% Independent Open-Source AYN Thor ARM64 bootc Image
 # Built directly on official upstream Fedora ARM64 bootc + mainline SM8550/Adreno 740/WCN7850 open-source stack.
 ARG BASE_IMAGE=quay.io/fedora/fedora-bootc:44
 ARG THOR_KERNEL_REPO=""
@@ -13,7 +13,7 @@ ARG THOR_KERNEL_PKG="kernel-sm8550-thor"
 ARG THOR_DTB_URL=""
 
 LABEL org.opencontainers.image.title="GemmaTurbo OS (AYN Thor Independent ARM64 Linux)" \
-      org.opencontainers.image.version="6.4.4" \
+      org.opencontainers.image.version="6.4.5" \
       org.opencontainers.image.description="100% independent open-source AYN Thor ARM64 bootc OS built on upstream Fedora ARM64 with automatic THOR_KERNEL_REPO/DTB hook, Snapdragon 8 Gen 2 / Adreno 740 Turnip tuning, Wi-Fi 7 & BT 5.3 + LDAC/aptX-HD audio, Zero-Trust firewall & 100% Offline Air-Gap Privacy Mode, native ARM64 Chromium + Google Services, frameless Bottom AI Deck, Gemma Studio v12.19.3, and Ollama ARM64/Vulkan." \
       org.opencontainers.image.source="https://github.com/slim420365/gemmaturbo-os"
 
@@ -61,7 +61,7 @@ RUN set -euo pipefail; \
     fi; \
     dnf install -y --setopt=install_weak_deps=False \
         plasma-desktop sddm kwin-wayland konsole dolphin kio-extras kio-gdrive kaccounts-providers gvfs-mtp \
-        xdg-desktop-portal-kde qt6-qtbase qt6-qtwayland python3-pyside6 \
+        xdg-desktop-portal-kde qt6-qtbase qt6-qtwayland qt6-qtvirtualkeyboard python3-pyside6 \
         mesa-vulkan-drivers mesa-dri-drivers vulkan-loader gamescope gamemode mangohud \
         pipewire pipewire-alsa pipewire-pulseaudio wireplumber bluez bluez-tools \
         linux-firmware atheros-firmware qcom-firmware alsa-ucm steam-devices \
@@ -90,6 +90,23 @@ COPY --from=thor_kernel_fw /usr/lib/firmware/qcom/ /usr/lib/firmware/qcom/
 COPY --from=thor_kernel_fw /usr/lib/firmware/ath12k/ /usr/lib/firmware/ath12k/
 COPY --from=thor_kernel_fw /usr/lib/firmware/qca/ /usr/lib/firmware/qca/
 COPY --from=thor_kernel_fw /usr/share/alsa/ucm2/ /usr/share/alsa/ucm2/
+RUN --mount=from=thor_kernel_fw,source=/usr/lib,target=/mnt/thor_lib \
+    set -euo pipefail; \
+    for fwdir in goodix novatek focaltech himax ilitek synaptics; do \
+        if [ -d "/mnt/thor_lib/firmware/${fwdir}" ]; then \
+            mkdir -p "/usr/lib/firmware/${fwdir}"; \
+            cp -a "/mnt/thor_lib/firmware/${fwdir}/." "/usr/lib/firmware/${fwdir}/"; \
+        fi; \
+    done; \
+    for fwf in /mnt/thor_lib/firmware/*goodix* /mnt/thor_lib/firmware/*novatek* /mnt/thor_lib/firmware/*focal* /mnt/thor_lib/firmware/*fts* /mnt/thor_lib/firmware/*gt9* /mnt/thor_lib/firmware/*nt36* /mnt/thor_lib/firmware/*hx83* /mnt/thor_lib/firmware/*thor*; do \
+        [ -e "$fwf" ] && cp -a "$fwf" /usr/lib/firmware/ || true; \
+    done; \
+    if [ -d /mnt/thor_lib/udev/rules.d ]; then \
+        mkdir -p /usr/lib/udev/rules.d; \
+        for ur in /mnt/thor_lib/udev/rules.d/*thor* /mnt/thor_lib/udev/rules.d/*touch* /mnt/thor_lib/udev/rules.d/*ayn* /mnt/thor_lib/udev/rules.d/*display*; do \
+            [ -f "$ur" ] && cp -a "$ur" /usr/lib/udev/rules.d/ || true; \
+        done; \
+    fi
 
 # 2. Install Ollama ARM64 Binary (TLS 1.2+ enforced)
 RUN set -euo pipefail; \
@@ -102,7 +119,7 @@ COPY rootfs/ /
 
 # 4. Set OS Branding, Python Venv, Permissions, Bluetooth Hardening & Systemd Presets
 RUN set -euo pipefail; \
-    printf 'NAME="GemmaTurbo OS"\nVERSION="6.4.4 (AYN Thor Independent ARM64)"\nID=gemmaturbo\nID_LIKE=fedora\nVERSION_ID="6.4.4"\nPRETTY_NAME="GemmaTurbo OS 6.4.4 (AYN Thor)"\nHOME_URL="https://github.com/slim420365/gemmaturbo-os"\n' > /etc/os-release; \
+    printf 'NAME="GemmaTurbo OS"\nVERSION="6.4.5 (AYN Thor Independent ARM64)"\nID=gemmaturbo\nID_LIKE=fedora\nVERSION_ID="6.4.5"\nPRETTY_NAME="GemmaTurbo OS 6.4.5 (AYN Thor)"\nHOME_URL="https://github.com/slim420365/gemmaturbo-os"\n' > /etc/os-release; \
     python3 -m venv /usr/lib/gemma-studio-venv && \
     /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir --upgrade pip && \
     /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir -r /usr/share/gemma-studio/app/requirements.txt; \

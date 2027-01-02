@@ -14,7 +14,9 @@ import json
 import math
 import os
 import select
+import grp
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -49,6 +51,8 @@ EVT_FMT = "<qqHHi"
 EVT_SZ = struct.calcsize(EVT_FMT)
 
 SYS_CFG = Path("/etc/gemmaturbo/controller-profile.json")
+OSK_SOCK = "/run/gemmaturbo-osk.sock"
+KEY_LEFTSHIFT = 42
 RSINPUT_PARAMS = Path("/sys/module/rsinput/parameters")
 
 
@@ -198,12 +202,12 @@ class VirtualInput:
             fcntl.ioctl(fd, UI_SET_EVBIT, EV_REL)
             for rel in (REL_X, REL_Y, REL_WHEEL, REL_HWHEEL):
                 fcntl.ioctl(fd, UI_SET_RELBIT, rel)
-            for key in (
+            key_set = set(range(1, 59)) | {
                 BTN_LEFT, BTN_RIGHT, BTN_MIDDLE,
-                KEY_ESC, KEY_TAB, KEY_ENTER, KEY_LEFTCTRL, KEY_SPACE,
-                KEY_LEFTALT, KEY_SYSRQ, KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN,
-                KEY_LEFTMETA, KEY_2,
-            ):
+                KEY_SYSRQ, KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN,
+                KEY_LEFTMETA, 111,  # KEY_DELETE
+            }
+            for key in sorted(key_set):
                 fcntl.ioctl(fd, UI_SET_KEYBIT, key)
             name = b"GemmaTurbo Desktop Controller".ljust(80, b"\x00")
             uidev = struct.pack("<80s4Hi", name, 0x03, 0x1D6B, 0x6300, 1, 0) + (b"\x00" * (64 * 4 * 4))
@@ -225,8 +229,19 @@ class VirtualInput:
 
     def tap_key(self, code: int):
         self.emit(EV_KEY, code, 1)
-        time.sleep(0.02)
+        time.sleep(0.012)
         self.emit(EV_KEY, code, 0)
+
+    def tap_osk(self, code: int, shift: bool = False):
+        if shift:
+            self.emit(EV_KEY, KEY_LEFTSHIFT, 1, syn=True)
+            time.sleep(0.008)
+        self.emit(EV_KEY, code, 1, syn=True)
+        time.sleep(0.012)
+        self.emit(EV_KEY, code, 0, syn=True)
+        if shift:
+            time.sleep(0.008)
+            self.emit(EV_KEY, KEY_LEFTSHIFT, 0, syn=True)
 
     def combo(self, mod: int, key: int):
         self.emit(EV_KEY, mod, 1, syn=False)
@@ -341,8 +356,26 @@ def main() -> int:
     ayn_tap_count = 0
     ayn_last_release = 0.0
 
+    osk_sock = None
+    try:
+        if os.path.exists(OSK_SOCK):
+            os.unlink(OSK_SOCK)
+        osk_sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        osk_sock.bind(OSK_SOCK)
+        osk_sock.setblocking(False)
+        try:
+            gid = grp.getgrnam("input").gr_gid
+            os.chown(OSK_SOCK, 0, gid)
+            os.chmod(OSK_SOCK, 0o660)
+        except Exception:
+            os.chmod(OSK_SOCK, 0o666)
+    except Exception:
+        osk_sock = None
+
     last_tick = time.monotonic()
     scroll_accum_y = 0.0
+    ptr_accum_x = 0.0
+    ptr_accum_y = 0.0
 
     while running:
         now = time.monotonic()
@@ -369,7 +402,8 @@ def main() -> int:
                     except Exception:
                         ayn_fd = None
 
-        fds = [f for f in (pad_fd, ayn_fd) if f is not None]
+        osk_fd = osk_sock.fileno() if osk_sock is not None else None
+        fds = [f for f in (pad_fd, ayn_fd, osk_fd) if f is not None]
         if fds:
             r, _, _ = select.select(fds, [], [], 0.008)
         else:
@@ -385,6 +419,16 @@ def main() -> int:
         dbl_s = float(acfg.get("double_tap_ms", 320)) / 1000.0
 
         for fd in r:
+            if osk_fd is not None and fd == osk_fd:
+                try:
+                    raw_msg = osk_sock.recv(1024)
+                    msg = json.loads(raw_msg.decode("utf-8", "ignore"))
+                    kcode = int(msg.get("code", 0))
+                    if 1 <= kcode <= 125:
+                        virt.tap_osk(kcode, bool(msg.get("shift", False)))
+                except Exception:
+                    pass
+                continue
             try:
                 data = os.read(fd, EVT_SZ * 64)
             except OSError:
@@ -456,16 +500,31 @@ def main() -> int:
             lx, ly, prev_r_l = calibrate_stick(raw_axes[ABS_X], raw_axes[ABS_Y], profile.get("left_stick", {}), prev_r_l)
             rx, ry, prev_r_r = calibrate_stick(raw_axes[ABS_RX], raw_axes[ABS_RY], profile.get("right_stick", {}), prev_r_r)
             dcfg = profile.get("desktop_nav", {})
-            spd = float(dcfg.get("pointer_speed", 14.0))
-            if abs(lx) > 0.001 or abs(ly) > 0.001:
-                dx = int(round(lx * spd))
-                dy = int(round(ly * spd))
+            spd = float(dcfg.get("pointer_speed", 6.0))
+            accel = max(1.0, min(3.5, float(dcfg.get("pointer_accel", 2.2))))
+            dz = max(0.0, min(0.35, float(dcfg.get("deadzone_pct", 12.0)) / 100.0))
+            mag = math.hypot(lx, ly)
+            if mag > dz:
+                scaled = min(1.0, (mag - dz) / max(1.0 - dz, 0.1))
+                curved = scaled ** accel
+                ux = (lx / mag) * curved
+                uy = (ly / mag) * curved
+                dt_scale = min(dt / 0.008, 3.0)
+                ptr_accum_x += ux * spd * dt_scale
+                ptr_accum_y += uy * spd * dt_scale
+                dx = int(ptr_accum_x)
+                dy = int(ptr_accum_y)
                 if dx or dy:
+                    ptr_accum_x -= dx
+                    ptr_accum_y -= dy
                     if dx:
                         virt.emit(EV_REL, REL_X, dx, syn=False)
                     if dy:
                         virt.emit(EV_REL, REL_Y, dy, syn=False)
                     virt.emit(EV_SYN, SYN_REPORT, 0, syn=False)
+            else:
+                ptr_accum_x = 0.0
+                ptr_accum_y = 0.0
             if abs(ry) > 0.12:
                 scroll_accum_y += (-ry) * float(dcfg.get("scroll_speed", 1.0)) * 0.35
                 step = int(scroll_accum_y)
@@ -493,6 +552,13 @@ def main() -> int:
                 os.close(fd)
             except Exception:
                 pass
+    if osk_sock is not None:
+        try:
+            osk_sock.close()
+            if os.path.exists(OSK_SOCK):
+                os.unlink(OSK_SOCK)
+        except Exception:
+            pass
     virt.close()
     return 0
 

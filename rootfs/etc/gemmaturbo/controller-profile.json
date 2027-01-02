@@ -194,10 +194,11 @@
   },
   "desktop_nav": {
     "enabled": true,
-    "pointer_speed": 14.0,
-    "pointer_accel": 1.6,
+    "pointer_speed": 6.0,
+    "pointer_accel": 2.2,
     "scroll_speed": 1.0,
-    "dpad_icon_nav": true
+    "dpad_icon_nav": true,
+    "deadzone_pct": 12.0
   },
   "ayn_button": {
     "evdev_device_name": "gpio-keys-ayn",

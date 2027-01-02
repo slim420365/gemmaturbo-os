@@ -117,6 +117,16 @@ class SetupWizard(QWidget):
         root.addWidget(hdr)
         root.addWidget(sub)
 
+        # When booted from microSD, show one-click safe Internal UFS installer banner
+        root_src = subprocess.run(["findmnt", "-n", "-o", "SOURCE", "/"], capture_output=True, text=True, check=False).stdout.strip()
+        if root_src.startswith("/dev/mmcblk"):
+            sd_btn = QPushButton("Install GemmaTurbo OS to Internal Linux Partition (Keeps Android Dual-Boot)")
+            sd_btn.setStyleSheet("background:#059669;color:#ECFDF5;border:1px solid #34D399;font-weight:700;padding:10px;")
+            sd_btn.clicked.connect(
+                lambda: subprocess.Popen(["konsole", "-e", "sudo", "/usr/libexec/gemmaturbo/gemmaturbo-install-internal"])
+            )
+            root.addWidget(sd_btn)
+
         # Live checklist summary card
         summary = QFrame()
         summary.setObjectName("card")

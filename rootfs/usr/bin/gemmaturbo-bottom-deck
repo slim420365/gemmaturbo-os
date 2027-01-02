@@ -16,6 +16,7 @@ os.environ["QT_WAYLAND_DISABLE_WINDOWDECORATION"] = "1"
 
 import gc
 import json
+import socket
 import subprocess
 import sys
 import threading
@@ -39,16 +40,20 @@ except ImportError:
 STYLE = """
 QWidget { background-color: #0B0F17; color: #E6EDF7; font-family: 'Noto Sans', sans-serif; border: none; }
 QFrame#card { background-color: #131B2A; border: 1px solid #23324D; border-radius: 9px; }
-QLabel#title { font-size: 12px; font-weight: 800; color: #38BDF8; letter-spacing: 0.3px; }
-QLabel#sub { font-size: 10px; color: #94A3B8; }
-QLabel#metric { font-size: 11px; font-weight: 700; color: #F8FAFC; }
-QLabel#secTitle { font-size: 10.5px; font-weight: 700; color: #38BDF8; }
-QLabel#sliderLbl { font-size: 11px; font-weight: 600; color: #E2E8F0; }
-QLabel#sliderVal { font-size: 11px; font-weight: 700; color: #38BDF8; }
-QPushButton { background-color: #1B263B; color: #F1F5F9; border: 1px solid #334155; border-radius: 7px; padding: 5px 4px; font-size: 10.5px; font-weight: 600; }
+QLabel#title { font-size: 16px; font-weight: 800; color: #38BDF8; letter-spacing: 0.4px; }
+QLabel#sub { font-size: 12px; color: #94A3B8; }
+QLabel#metric { font-size: 15px; font-weight: 700; color: #F8FAFC; padding: 4px 6px; }
+QLabel#secTitle { font-size: 13px; font-weight: 700; color: #38BDF8; }
+QLabel#sliderLbl { font-size: 14px; font-weight: 600; color: #E2E8F0; }
+QLabel#sliderVal { font-size: 14px; font-weight: 700; color: #38BDF8; }
+QPushButton { background-color: #1B263B; color: #F1F5F9; border: 1px solid #334155; border-radius: 8px; padding: 8px 6px; font-size: 14px; font-weight: 600; min-height: 44px; }
 QPushButton:pressed { background-color: #0284C7; }
-QPushButton#tabBtn { background-color: #131B2A; color: #94A3B8; border: 1px solid #23324D; border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 700; }
-QPushButton#tabBtnActive { background-color: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 800; }
+QPushButton#tabBtn { background-color: #131B2A; color: #94A3B8; border: 1px solid #23324D; border-radius: 7px; padding: 6px 10px; font-size: 13px; font-weight: 700; min-height: 34px; }
+QPushButton#tabBtnActive { background-color: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; border-radius: 7px; padding: 6px 10px; font-size: 13px; font-weight: 800; min-height: 34px; }
+QPushButton#oskKey { background-color: #1E293B; color: #F8FAFC; border: 1px solid #334155; border-radius: 8px; padding: 6px 2px; font-size: 17px; font-weight: 700; min-height: 56px; }
+QPushButton#oskKey:pressed { background-color: #0EA5E9; color: #06101B; }
+QPushButton#oskMod { background-color: #0F172A; color: #38BDF8; border: 1px solid #38BDF8; border-radius: 8px; padding: 6px 4px; font-size: 14px; font-weight: 800; min-height: 56px; }
+QPushButton#oskModActive { background-color: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; border-radius: 8px; padding: 6px 4px; font-size: 14px; font-weight: 800; min-height: 56px; }
 QPushButton#activeBtn { background-color: #0EA5E9; color: #06101B; border: 1px solid #38BDF8; }
 QPushButton#amberBtn { background-color: #D97706; color: #0B0F17; border: 1px solid #F59E0B; }
 QPushButton#turboBtn { background-color: #059669; color: #ECFDF5; border: 1px solid #34D399; border-radius: 6px; padding: 3px 7px; font-weight: 700; }
@@ -99,6 +104,7 @@ class BottomDeck(QWidget):
             | Qt.WindowType.CustomizeWindowHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setWindowFlag(Qt.WindowType.WindowDoesNotAcceptFocus, True)
         self.setStyleSheet(STYLE)
 
         self._dragging = {"top": False, "bottom": False, "both": False, "vol": False}
@@ -122,10 +128,15 @@ class BottomDeck(QWidget):
         self.lbl_status.setObjectName("sub")
         self.btn_tab_deck = QPushButton("Deck")
         self.btn_tab_deck.setObjectName("tabBtnActive")
+        self.btn_tab_kbd = QPushButton("Keyboard")
+        self.btn_tab_kbd.setObjectName("tabBtn")
         self.btn_tab_media = QPushButton("Display & Audio")
         self.btn_tab_media.setObjectName("tabBtn")
+        for tb in (self.btn_tab_deck, self.btn_tab_kbd, self.btn_tab_media):
+            tb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.btn_tab_deck.clicked.connect(lambda: self._switch_tab(0))
-        self.btn_tab_media.clicked.connect(lambda: self._switch_tab(1))
+        self.btn_tab_kbd.clicked.connect(lambda: self._switch_tab(1))
+        self.btn_tab_media.clicked.connect(lambda: self._switch_tab(2))
         hdr.addWidget(self.lbl_title)
         hdr.addWidget(self.lbl_status)
         hdr.addStretch()
@@ -135,6 +146,7 @@ class BottomDeck(QWidget):
         self.btn_turbo.clicked.connect(self._run_ram_turbo)
         hdr.addWidget(self.btn_turbo)
         hdr.addWidget(self.btn_tab_deck)
+        hdr.addWidget(self.btn_tab_kbd)
         hdr.addWidget(self.btn_tab_media)
         root.addLayout(hdr)
 
@@ -142,6 +154,7 @@ class BottomDeck(QWidget):
         root.addWidget(self.stack, 1)
 
         self._build_deck_tab()
+        self._build_keyboard_tab()
         self._build_media_tab()
 
         self._rec_on = False
@@ -176,12 +189,13 @@ class BottomDeck(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(5)
 
-        # Telemetry Card (compact 3x2, zero horizontal overflow)
+        # Telemetry Card (compact fixed-height 3x2 header, never stretches)
         card = QFrame()
         card.setObjectName("card")
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         cg = QGridLayout(card)
-        cg.setContentsMargins(7, 5, 7, 5)
-        cg.setSpacing(4)
+        cg.setContentsMargins(10, 8, 10, 8)
+        cg.setSpacing(8)
 
         self.m_cpu = QLabel("CPU --°C")
         self.m_gpu = QLabel("GPU --°C")
@@ -240,7 +254,7 @@ class BottomDeck(QWidget):
         qrow.setSpacing(5)
         self.btn_quick_media = _fit(QPushButton("Top 100% · Bot 100% · Vol 50%"))
         self.btn_quick_media.setObjectName("quickBar")
-        self.btn_quick_media.clicked.connect(lambda: self._switch_tab(1))
+        self.btn_quick_media.clicked.connect(lambda: self._switch_tab(2))
         self.btn_quick_mute = QPushButton("Mute")
         self.btn_quick_mute.setFixedWidth(58)
         self.btn_quick_mute.clicked.connect(self._toggle_mute)
@@ -384,11 +398,146 @@ class BottomDeck(QWidget):
 
         self.stack.addWidget(page)
 
+    def _send_osk(self, code: int, shift: bool = False):
+        try:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+            payload = json.dumps({"code": int(code), "shift": bool(shift)}).encode("utf-8")
+            s.sendto(payload, "/run/gemmaturbo-osk.sock")
+            s.close()
+        except Exception:
+            pass
+
+    def _build_keyboard_tab(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(2, 4, 2, 2)
+        lay.setSpacing(6)
+
+        self._osk_shift = False
+        self._osk_sym = False
+        self._osk_key_btns = []
+
+        # (normal_label, shift_label, sym_label, norm_code, sym_code, sym_shift)
+        rows = [
+            [
+                ("q", "Q", "1", 16, 2, False), ("w", "W", "2", 17, 3, False),
+                ("e", "E", "3", 18, 4, False), ("r", "R", "4", 19, 5, False),
+                ("t", "T", "5", 20, 6, False), ("y", "Y", "6", 21, 7, False),
+                ("u", "U", "7", 22, 8, False), ("i", "I", "8", 23, 9, False),
+                ("o", "O", "9", 24, 10, False), ("p", "P", "0", 25, 11, False),
+            ],
+            [
+                ("a", "A", "!", 30, 2, True), ("s", "S", "@", 31, 3, True),
+                ("d", "D", "#", 32, 4, True), ("f", "F", "$", 33, 5, True),
+                ("g", "G", "%", 34, 6, True), ("h", "H", "^", 35, 7, True),
+                ("j", "J", "&", 36, 8, True), ("k", "K", "*", 37, 9, True),
+                ("l", "L", "(", 38, 10, True), ("-", "_", ")", 12, 11, True),
+            ],
+            [
+                ("z", "Z", "=", 44, 13, False), ("x", "X", "+", 45, 13, True),
+                ("c", "C", "[", 46, 26, False), ("v", "V", "]", 47, 27, False),
+                ("b", "B", ";", 48, 39, False), ("n", "N", ":", 49, 39, True),
+                ("m", "M", "'", 50, 40, False), (",", "<", '"', 51, 40, True),
+                (".", ">", "/", 52, 53, False), ("/", "?", "\\", 53, 43, False),
+            ],
+        ]
+
+        for rspec in rows:
+            hl = QHBoxLayout()
+            hl.setSpacing(4)
+            for item in rspec:
+                b = _fit(QPushButton(item[0]))
+                b.setObjectName("oskKey")
+                b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                b.clicked.connect(lambda _=False, it=item: self._on_osk_char(it))
+                hl.addWidget(b, 1)
+                self._osk_key_btns.append((b, item))
+            lay.addLayout(hl)
+
+        # Row 4: Shift | ?123 | Space | Bksp | Enter
+        r4 = QHBoxLayout()
+        r4.setSpacing(4)
+        self.btn_osk_shift = _fit(QPushButton("Shift"))
+        self.btn_osk_shift.setObjectName("oskMod")
+        self.btn_osk_shift.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.btn_osk_shift.clicked.connect(self._toggle_osk_shift)
+
+        self.btn_osk_sym = _fit(QPushButton("?123"))
+        self.btn_osk_sym.setObjectName("oskMod")
+        self.btn_osk_sym.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.btn_osk_sym.clicked.connect(self._toggle_osk_sym)
+
+        btn_sp = _fit(QPushButton("Space"))
+        btn_sp.setObjectName("oskKey")
+        btn_sp.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn_sp.clicked.connect(lambda: self._send_osk(57, False))
+
+        btn_bs = _fit(QPushButton("Bksp"))
+        btn_bs.setObjectName("oskMod")
+        btn_bs.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn_bs.clicked.connect(lambda: self._send_osk(14, False))
+
+        btn_ent = _fit(QPushButton("Enter"))
+        btn_ent.setObjectName("oskModActive")
+        btn_ent.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn_ent.clicked.connect(lambda: self._send_osk(28, False))
+
+        r4.addWidget(self.btn_osk_shift, 2)
+        r4.addWidget(self.btn_osk_sym, 2)
+        r4.addWidget(btn_sp, 4)
+        r4.addWidget(btn_bs, 2)
+        r4.addWidget(btn_ent, 2)
+        lay.addLayout(r4)
+
+        # Row 5: Esc | Tab | Left | Down | Up | Right
+        r5 = QHBoxLayout()
+        r5.setSpacing(4)
+        for lbl, code in [("Esc", 1), ("Tab", 15), ("<", 105), ("v", 108), ("^", 103), (">", 106)]:
+            b = _fit(QPushButton(lbl))
+            b.setObjectName("oskMod")
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.clicked.connect(lambda _=False, c=code: self._send_osk(c, False))
+            r5.addWidget(b, 1)
+        lay.addLayout(r5)
+        self.stack.addWidget(page)
+
+    def _refresh_osk_labels(self):
+        for b, item in self._osk_key_btns:
+            if self._osk_sym:
+                b.setText(item[2])
+            elif self._osk_shift:
+                b.setText(item[1])
+            else:
+                b.setText(item[0])
+        self.btn_osk_shift.setObjectName("oskModActive" if self._osk_shift else "oskMod")
+        self.btn_osk_sym.setObjectName("oskModActive" if self._osk_sym else "oskMod")
+        for mb in (self.btn_osk_shift, self.btn_osk_sym):
+            mb.style().unpolish(mb)
+            mb.style().polish(mb)
+
+    def _toggle_osk_shift(self):
+        self._osk_shift = not self._osk_shift
+        self._refresh_osk_labels()
+
+    def _toggle_osk_sym(self):
+        self._osk_sym = not self._osk_sym
+        self._refresh_osk_labels()
+
+    def _on_osk_char(self, item):
+        if self._osk_sym:
+            self._send_osk(item[4], item[5])
+        else:
+            self._send_osk(item[3], self._osk_shift)
+            if self._osk_shift:
+                self._osk_shift = False
+                self._refresh_osk_labels()
+
     def _switch_tab(self, idx: int):
         self.stack.setCurrentIndex(idx)
         self.btn_tab_deck.setObjectName("tabBtnActive" if idx == 0 else "tabBtn")
-        self.btn_tab_media.setObjectName("tabBtnActive" if idx == 1 else "tabBtn")
-        for b in (self.btn_tab_deck, self.btn_tab_media):
+        self.btn_tab_kbd.setObjectName("tabBtnActive" if idx == 1 else "tabBtn")
+        self.btn_tab_media.setObjectName("tabBtnActive" if idx == 2 else "tabBtn")
+        for b in (self.btn_tab_deck, self.btn_tab_kbd, self.btn_tab_media):
             b.style().unpolish(b)
             b.style().polish(b)
 

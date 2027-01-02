@@ -4,3 +4,4 @@
 %wheel ALL=(root) NOPASSWD: /usr/bin/journalctl --vacuum-time=3d --vacuum-size=100M
 %wheel ALL=(root) NOPASSWD: /usr/bin/ostree admin cleanup
 %wheel ALL=(root) NOPASSWD: /usr/libexec/gemmaturbo/gemmaturbo-bootimg-update
+%wheel ALL=(root) NOPASSWD: /usr/libexec/gemmaturbo/gemmaturbo-efi-update, /usr/libexec/gemmaturbo/gemmaturbo-install-internal

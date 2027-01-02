@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# GemmaTurbo OS v6.4.5 — Safe Internal Linux UFS + OpenABL ESP Installer
+# Reflashes ONLY the Linux UFS partition (e.g. /dev/sda18) and syncs the OpenABL ESP.
+# NEVER touches Android (userdata, super, boot_a/b, vendor, abl_a/b, xbl) partitions.
+set -euo pipefail
+
+ROOT_SRC="$(findmnt -n -o SOURCE / || true)"
+if [[ "$ROOT_SRC" != /dev/mmcblk* ]]; then
+    echo "========================================================================"
+    echo "  ERROR: This installer must be run while booted from the microSD card."
+    echo "  Current root device: ${ROOT_SRC:-unknown}"
+    echo "========================================================================"
+    read -r -p "Press Enter to exit..." _ || true
+    exit 1
+fi
+
+# Strictly forbidden Android / Qualcomm bootloader partition names
+is_android_part() {
+    local pname="${1,,}"
+    case "$pname" in
+        *android*|*userdata*|*super*|*system*|*vendor*|*product*|*odm*|*boot*|*abl*|*xbl*|*tz*|*modem*|*dsp*|*persist*|*metadata*|*misc*|*dtbo*|*vbmeta*|*recovery*|*cache*|*frp*|*fsc*|*fsg*|*ssd*|*keystore*|*devinfo*)
+            return 0 ;;
+        *)
+            return 1 ;;
+    esac
+}
+
+echo "========================================================================"
+echo "  GemmaTurbo OS v6.4.5 — Install to Internal Linux Partition (UFS)"
+echo "  Android & Qualcomm Bootloader Dual-Boot Partitions Stay 100% Intact"
+echo "========================================================================"
+echo
+
+# Auto-detect internal Linux partition (prefer /dev/sda18 if present & safe)
+LINUX_PART=""
+if [[ -b /dev/sda18 ]]; then
+    PNAME="$(lsblk -no PARTLABEL /dev/sda18 2>/dev/null || true)"
+    if ! is_android_part "$PNAME"; then
+        LINUX_PART="/dev/sda18"
+    fi
+fi
+
+if [[ -z "$LINUX_PART" ]]; then
+    while IFS=' ' read -r dev fstype partlabel; do
+        [[ -b "$dev" ]] || continue
+        is_android_part "$partlabel" && continue
+        if [[ "$fstype" == "ext4" || "$fstype" == "btrfs" ]] && [[ "${partlabel,,}" == *linux* || "${partlabel,,}" == *root* || "${partlabel,,}" == *gemma* || "${partlabel,,}" == *armada* || -z "$partlabel" ]]; then
+            LINUX_PART="$dev"
+            break
+        fi
+    done < <(lsblk -rnpo NAME,FSTYPE,PARTLABEL /dev/sda 2>/dev/null || true)
+fi
+
+# Auto-detect internal OpenABL ESP (FAT32 EFI System Partition on /dev/sda)
+ESP_PART=""
+while IFS=' ' read -r dev fstype parttype; do
+    [[ -b "$dev" ]] || continue
+    if [[ "$fstype" == "vfat" ]] && [[ "${parttype,,}" == "c12a7328-f81f-11d2-ba4b-00a0c93aeb9d" ]]; then
+        ESP_PART="$dev"
+        break
+    fi
+done < <(lsblk -rnpo NAME,FSTYPE,PARTTYPE /dev/sda 2>/dev/null || true)
+
+if [[ -z "$LINUX_PART" || -z "$ESP_PART" ]]; then
+    echo "[ERROR] Could not safely auto-detect both internal Linux partition and OpenABL ESP on /dev/sda."
+    echo "Detected Linux partition : ${LINUX_PART:-NOT FOUND}"
+    echo "Detected OpenABL ESP     : ${ESP_PART:-NOT FOUND}"
+    echo
+    lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTLABEL /dev/sda || true
+    read -r -p "Press Enter to exit..." _ || true
+    exit 1
+fi
+
+echo "Verified Targets on Internal UFS (/dev/sda):"
+echo "  Linux Rootfs Partition : ${LINUX_PART}  (will be freshly formatted ext4)"
+echo "  OpenABL ESP Partition  : ${ESP_PART}  (loader entries & raw ARM64 kernel synced)"
+echo "  Android / Bootloaders  : UNTOUCHED (dual-boot preserved)"
+echo
+read -r -p "Type YES to install GemmaTurbo OS to ${LINUX_PART}: " CONFIRM
+if [[ "$CONFIRM" != "YES" ]]; then
+    echo "Cancelled. Nothing was modified."
+    exit 0
+fi
+
+MNT="/mnt/gemmaturbo-internal"
+cleanup() {
+    sync || true
+    umount -R "$MNT" 2>/dev/null || true
+    rmdir "$MNT" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+echo "[1/4] Formatting ${LINUX_PART} as ext4 (label: gemmaturbo-root)..."
+umount "$LINUX_PART" 2>/dev/null || true
+mkfs.ext4 -F -L gemmaturbo-root "$LINUX_PART"
+ROOT_UUID="$(blkid -s UUID -o value "$LINUX_PART")"
+ESP_UUID="$(blkid -s UUID -o value "$ESP_PART")"
+
+echo "[2/4] Mounting target Linux partition and OpenABL ESP..."
+mkdir -p "$MNT"
+mount "$LINUX_PART" "$MNT"
+mkdir -p "$MNT/boot/efi"
+mount "$ESP_PART" "$MNT/boot/efi"
+
+echo "[3/4] Installing GemmaTurbo OS bootc deployment offline to ${LINUX_PART}..."
+bootc install to-filesystem     --skip-fetch-check     --root-mount-spec="UUID=${ROOT_UUID}"     --boot-mount-spec="UUID=${ROOT_UUID}"     --karg="root=UUID=${ROOT_UUID}"     --karg="rw"     --karg="quiet"     --karg="splash"     "$MNT"
+
+echo "[4/4] Syncing OpenABL v1.2 bootloader entries & raw ARM64 Image on ${ESP_PART}..."
+ESP="$MNT/boot/efi" BOOTROOT="$MNT/boot" /usr/libexec/gemmaturbo/gemmaturbo-efi-update
+
+# Write fstab entry for internal ESP so future bootc upgrades auto-sync cleanly
+mkdir -p "$MNT/etc"
+if ! grep -q "/boot/efi" "$MNT/etc/fstab" 2>/dev/null; then
+    echo "UUID=${ESP_UUID} /boot/efi vfat umask=0077,shortname=winnt 0 2" >> "$MNT/etc/fstab"
+fi
+
+echo
+echo "========================================================================"
+echo "  SUCCESS! GemmaTurbo OS installed cleanly to ${LINUX_PART}."
+echo "  Android & dual-boot partitions were NOT modified."
+echo "  Power off, remove the microSD card, and select GemmaTurbo OS in OpenABL."
+echo "========================================================================"
+read -r -p "Press Enter to close..." _ || true
