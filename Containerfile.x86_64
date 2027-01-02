@@ -19,7 +19,7 @@ LABEL org.opencontainers.image.title="GemmaTurbo OS (${FLAVOR})" \
 # 1. Ensure universal desktop/AI/eGPU prerequisites are present
 RUN set -euo pipefail; \
     DNF="$(command -v dnf5 || command -v dnf)"; \
-    "$DNF" install -y --setopt=install_weak_deps=False \
+    "$DNF" install -y --setopt=install_weak_deps=False --setopt=timeout=20 --setopt=retries=3 --setopt=minrate=25000 --setopt=skip_if_unavailable=True \
         python3 python3-pip python3-pyside6 bolt curl jq zstd \
     || true; \
     "$DNF" clean all && rm -rf /var/cache/dnf* /var/cache/libdnf5/*
@@ -77,7 +77,7 @@ RUN set -euo pipefail; \
                      gemmaturbo-firewall.service gemmaturbo-user-sync.service 2>/dev/null || true; \
     systemctl --global enable ollama.service gemma-studio.service 2>/dev/null || true; \
     if [ "${FLAVOR}" = "x86_64-handheld" ]; then \
-        python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py /usr/share/decky-plugins || true; \
+        python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py --dest /usr/share/decky-plugins || true; \
     fi
 
 # 5. De-branding, Single-Updater Cleanup, and Legion Go / x86_64 Hardware Optimizations
@@ -133,7 +133,7 @@ RUN set -euo pipefail; \
         printf 'MESA_SHADER_CACHE_MAX_SIZE=12G\nAMD_VULKAN_ICD=RADV\nOLLAMA_KEEP_ALIVE=5m\n' \
             >> /etc/environment.d/90-gemmaturbo-handheld.conf; \
         DNF="$(command -v dnf5 || command -v dnf)"; \
-        "$DNF" install -y --setopt=install_weak_deps=False \
+        "$DNF" install -y --setopt=install_weak_deps=False --setopt=timeout=20 --setopt=retries=3 --setopt=minrate=25000 --setopt=skip_if_unavailable=True \
             file winetricks cabextract p7zip p7zip-plugins fluidsynth fluid-soundfont-gm \
         || true; \
         "$DNF" clean all && rm -rf /var/cache/dnf* /var/cache/libdnf5/*; \

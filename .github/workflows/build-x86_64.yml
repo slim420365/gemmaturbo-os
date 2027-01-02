@@ -7,6 +7,8 @@ on:
       - "Containerfile.x86_64"
       - ".github/workflows/build-x86_64.yml"
       - "rootfs/usr/share/gemma-studio/**"
+  schedule:
+    - cron: "0 8 * * 1"
   workflow_dispatch:
     inputs:
       build_iso:
@@ -26,6 +28,7 @@ on:
 permissions:
   contents: write
   packages: write
+  issues: write
 
 env:
   REGISTRY: ghcr.io
@@ -88,6 +91,43 @@ jobs:
             -f Containerfile.x86_64 .
           podman push "${IMAGE_LOWER}:${FLAVOR}"
           podman push "${IMAGE_LOWER}:${FLAVOR}-v${OS_VER}"
+
+      - name: Write Upstream Audit Log
+        env:
+          OS_VER: ${{ steps.ver.outputs.os_version }}
+          FLAVOR: ${{ matrix.flavor }}
+          BASE_IMAGE: ${{ matrix.base_image }}
+        run: |
+          IMAGE_LOWER="$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')"
+          KERNEL="$(podman run --rm --entrypoint /bin/bash "${IMAGE_LOWER}:${FLAVOR}" -c "rpm -q --qf '%{VERSION}-%{RELEASE}' kernel-core 2>/dev/null || rpm -q --qf '%{VERSION}-%{RELEASE}' kernel 2>/dev/null || echo unknown")"
+          MESA="$(podman run --rm --entrypoint /bin/bash "${IMAGE_LOWER}:${FLAVOR}" -c "rpm -q --qf '%{VERSION}-%{RELEASE}' mesa-vulkan-drivers 2>/dev/null || echo unknown")"
+          OLLAMA="$(podman run --rm --entrypoint /bin/bash "${IMAGE_LOWER}:${FLAVOR}" -c "ollama --version 2>/dev/null | head -n1 || echo unknown")"
+          BASE_DIGEST="$(podman inspect --format '{{.Digest}}' "${BASE_IMAGE}" 2>/dev/null || echo unknown)"
+          OUT_DIGEST="$(podman inspect --format '{{.Digest}}' "${IMAGE_LOWER}:${FLAVOR}" 2>/dev/null || echo unknown)"
+          {
+            echo "### GemmaTurbo OS v${OS_VER} — ${FLAVOR} Upstream Audit"
+            echo "| Component | Version / Digest |"
+            echo "|---|---|"
+            echo "| **Build Trigger** | \`${{ github.event_name }}\` ($(date -u '+%Y-%m-%d %H:%M UTC')) |"
+            echo "| **Upstream Base** | \`${BASE_IMAGE}\` |"
+            echo "| **Base Digest** | \`${BASE_DIGEST}\` |"
+            echo "| **Kernel** | \`${KERNEL}\` |"
+            echo "| **Mesa Vulkan** | \`${MESA}\` |"
+            echo "| **Ollama** | \`${OLLAMA}\` |"
+            echo "| **Published Digest** | \`${OUT_DIGEST}\` |"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Zero-Noise Failure Alert (Scheduled Builds Only)
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FLAVOR: ${{ matrix.flavor }}
+        run: |
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh issue create \
+            --title "[Upstream Build Alert] ${FLAVOR} weekly rebuild failed" \
+            --body "Scheduled weekly upstream rebuild for **${FLAVOR}** failed on $(date -u '+%Y-%m-%d %H:%M UTC'). Inspect logs: ${RUN_URL}" || true
 
   build-ventoy-iso:
     name: Build Ventoy UEFI ISO (${{ inputs.iso_flavor }})
