@@ -103,7 +103,7 @@ mkdir -p "$MNT/boot/efi"
 mount "$ESP_PART" "$MNT/boot/efi"
 
 echo "[3/4] Installing GemmaTurbo OS bootc deployment offline to ${LINUX_PART}..."
-bootc install to-filesystem     --skip-fetch-check     --root-mount-spec="UUID=${ROOT_UUID}"     --boot-mount-spec="UUID=${ROOT_UUID}"     --karg="root=UUID=${ROOT_UUID}"     --karg="rw"     --karg="quiet"     --karg="splash"     "$MNT"
+bootc install to-filesystem     --skip-fetch-check     --root-mount-spec="UUID=${ROOT_UUID}"     --generic-image     --karg="root=UUID=${ROOT_UUID}"     --karg="rw"     --karg="quiet"     --karg="splash"     "$MNT"
 
 echo "[4/4] Syncing OpenABL v1.2 bootloader entries & raw ARM64 Image on ${ESP_PART}..."
 ESP="$MNT/boot/efi" BOOTROOT="$MNT/boot" /usr/libexec/gemmaturbo/gemmaturbo-efi-update
