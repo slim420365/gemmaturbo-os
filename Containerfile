@@ -102,20 +102,7 @@ COPY --from=thor_kernel_fw /usr/lib/firmware/qcom/ /usr/lib/firmware/qcom/
 COPY --from=thor_kernel_fw /usr/lib/firmware/ath12k/ /usr/lib/firmware/ath12k/
 COPY --from=thor_kernel_fw /usr/lib/firmware/qca/ /usr/lib/firmware/qca/
 COPY --from=thor_kernel_fw /usr/share/alsa/ucm2/ /usr/share/alsa/ucm2/
-COPY --from=thor_kernel_fw /tmp/thor_touch_stage/ /rmware/${fwdir}" ]; then \
-            mkdir -p "/usr/lib/firmware/${fwdir}"; \
-            cp -a "/mnt/thor_lib/firmware/${fwdir}/." "/usr/lib/firmware/${fwdir}/"; \
-        fi; \
-    done; \
-    for fwf in /mnt/thor_lib/firmware/*goodix* /mnt/thor_lib/firmware/*novatek* /mnt/thor_lib/firmware/*focal* /mnt/thor_lib/firmware/*fts* /mnt/thor_lib/firmware/*gt9* /mnt/thor_lib/firmware/*nt36* /mnt/thor_lib/firmware/*hx83* /mnt/thor_lib/firmware/*thor*; do \
-        [ -e "$fwf" ] && cp -a "$fwf" /usr/lib/firmware/ || true; \
-    done; \
-    if [ -d /mnt/thor_lib/udev/rules.d ]; then \
-        mkdir -p /usr/lib/udev/rules.d; \
-        for ur in /mnt/thor_lib/udev/rules.d/*thor* /mnt/thor_lib/udev/rules.d/*touch* /mnt/thor_lib/udev/rules.d/*ayn* /mnt/thor_lib/udev/rules.d/*display*; do \
-            [ -f "$ur" ] && cp -a "$ur" /usr/lib/udev/rules.d/ || true; \
-        done; \
-    fi
+COPY --from=thor_kernel_fw /tmp/thor_touch_stage/ /
 
 # 2. Install Ollama ARM64 Binary (TLS 1.2+ enforced)
 RUN set -euo pipefail; \
