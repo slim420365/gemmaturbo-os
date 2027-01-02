@@ -109,10 +109,12 @@ echo "[4/4] Syncing OpenABL v1.2 bootloader entries & raw ARM64 Image on ${ESP_P
 ESP="$MNT/boot/efi" BOOTROOT="$MNT/boot" /usr/libexec/gemmaturbo/gemmaturbo-efi-update
 
 # Write fstab entry for internal ESP so future bootc upgrades auto-sync cleanly
-mkdir -p "$MNT/etc"
-if ! grep -q "/boot/efi" "$MNT/etc/fstab" 2>/dev/null; then
-    echo "UUID=${ESP_UUID} /boot/efi vfat umask=0077,shortname=winnt 0 2" >> "$MNT/etc/fstab"
-fi
+mount -o remount,rw "$MNT" || true
+for etcdir in "$MNT"/ostree/deploy/*/deploy/*.0/etc; do
+    if [[ -d "$etcdir" ]] && ! grep -q "/boot/efi" "$etcdir/fstab" 2>/dev/null; then
+        echo "UUID=${ESP_UUID} /boot/efi vfat umask=0077,shortname=winnt 0 2" >> "$etcdir/fstab"
+    fi
+done
 
 echo
 echo "========================================================================"

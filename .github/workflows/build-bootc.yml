@@ -221,8 +221,12 @@ jobs:
           # Populate OpenABL v1.2 loader/entries + raw ARM64 Image + qcs8550-ayn-thor.dtb
           sudo ESP=/mnt/gemma-sd/boot/efi BOOTROOT=/mnt/gemma-sd/boot python3 rootfs/usr/libexec/gemmaturbo/gemmaturbo-efi-update
 
-          sudo mkdir -p /mnt/gemma-sd/etc
-          echo "UUID=${ESP_UUID} /boot/efi vfat umask=0077,shortname=winnt 0 2" | sudo tee -a /mnt/gemma-sd/etc/fstab >/dev/null
+          sudo mount -o remount,rw /mnt/gemma-sd || true
+          for etcdir in /mnt/gemma-sd/ostree/deploy/*/deploy/*.0/etc; do
+            if [ -d "$etcdir" ] && ! grep -q "/boot/efi" "$etcdir/fstab" 2>/dev/null; then
+              echo "UUID=${ESP_UUID} /boot/efi vfat umask=0077,shortname=winnt 0 2" | sudo tee -a "$etcdir/fstab" >/dev/null
+            fi
+          done
 
           cleanup
           trap - EXIT
