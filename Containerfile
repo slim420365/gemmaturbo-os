@@ -39,16 +39,17 @@ RUN set -euo pipefail; \
         for kdir in /usr/lib/modules/*; do \
         if [ -d "$kdir" ] && [ -f "$kdir/vmlinuz" ]; then \
             kver="$(basename "$kdir")"; \
-            echo "Rebuilding QCS8550/AYN Thor initramfs for ${kver}..."; \
-            dracut --force --no-hostonly --zstd --kver "$kver" "$kdir/initramfs.img"; \
-            lsinitrd "$kdir/initramfs.img" > /tmp/initrd.list; \
-            grep -Fq "ostree-prepare-root" /tmp/initrd.list || { echo "FATAL: ostree-prepare-root missing!"; exit 1; }; \
-            rm -f /tmp/initrd.list; \
-            test -f "$kdir/dtb/qcom/qcs8550-ayn-thor.dtb" || { echo "FATAL: qcs8550-ayn-thor.dtb missing!"; exit 1; }; \
-            find "$kdir" -name "rsinput.ko*" | grep -q . || { echo "FATAL: rsinput.ko missing!"; exit 1; }; \
-        fi; \
-    done; \
-    systemctl set-default graphical.target || true; \
+            MODS=""; \
+            for m in ufs_qcom ufshcd-pltfrm ufshcd-core phy-qcom-qmp-ufs sd_mod scsi_mod \
+                     pinctrl-sm8550 pinctrl-sm8550-lpass-lpi pinctrl-msm gcc-sm8550 dispcc-sm8550 gpucc-sm8550 tcsrcc-sm8550 \
+                     qcom_rpmh rpmh-regulator qcom-rpmh-rsc qcom_rpmhpd qnoc-sm8550 icc-rpmh icc-osm-l3 \
+                     cmd-db llcc-qcom spmi-pmic-arb qcom-spmi-pmic regmap-spmi qcom-geni-se i2c-qcom-geni \
+                     msm panel-chipone-icna35xx panel-chipwealth-ch13726a drm_display_helper drm_dp_aux_bus \
+                     btrfs vfat ext4; do \
+                if modinfo -k "$kver" -F filename "$m" 2>/dev/null | grep -q "\.ko"; then \
+                    MODS="$MODS $m"; \
+                fi; \
+            done; \
             echo "Rebuilding QCS8550/AYN Thor initramfs for ${kver} with modules:${MODS}"; \
             dracut --force --no-hostonly --zstd --add-drivers "$MODS" --kver "$kver" "$kdir/initramfs.img"; \
             if modinfo -k "$kver" -F filename ufs_qcom 2>/dev/null | grep -q "\.ko"; then \
@@ -120,29 +121,15 @@ RUN set -euo pipefail; \
         if [ -d "$kdir" ] && [ -f "$kdir/vmlinuz" ]; then \
             kver="$(basename "$kdir")"; \
             echo "Rebuilding QCS8550/AYN Thor initramfs for ${kver}..."; \
-            THOR_DRIVERS=""; \
-            for m in ufs_qcom ufshcd_core ufshcd_pltfrm phy_qcom_qmp_ufs phy_qcom_qmp_combo phy_qcom_qmp_usb phy_qcom_qmp_pcie gcc_sm8550 dispcc_sm8550 gpucc_sm8550 tcsrcc_sm8550 camcc_sm8550 videocc_sm8550 pinctrl_sm8550 pinctrl_sm8550_lpass_lpi qcom_rpmh rpmh_regulator rpmhpd cmd_db icc_rpmh qnoc_sm8550 qcom_spmi_pmic spmi_pmic_arb pm8941_pwrkey qcom_pon i2c_qcom_geni spi_geni_qcom qcom_geni_se msm drm_display_helper drm_dp_aux_bus panel_chipone_icna35xx panel_novatek_nt36672a panel_visionox_vtdr6130 dwc3 dwc3_qcom xhci_plat_hcd sdhci_msm nvme btrfs; do \
-                fn="$(modinfo -k "$kver" -F filename "$m" 2>/dev/null || true)"; \
-                case "$fn" in *.ko|*.ko.xz|*.ko.zst|*.ko.gz) THOR_DRIVERS="$THOR_DRIVERS $m" ;; esac; \
-            done; \
-            echo "Thor loadable initramfs drivers:${THOR_DRIVERS}"; \
-            dracut --force --no-hostonly --zstd --add-drivers "$THOR_DRIVERS" --kver "$kver" "$kdir/initramfs.img"; \
+            dracut --force --no-hostonly --zstd --kver "$kver" "$kdir/initramfs.img"; \
             lsinitrd "$kdir/initramfs.img" > /tmp/initrd.list; \
-            for req in ufs_qcom phy_qcom_qmp_ufs gcc_sm8550 pinctrl_sm8550 msm panel_chipone_icna35xx; do \
-                fn="$(modinfo -k "$kver" -F filename "$req" 2>/dev/null || true)"; \
-                if [ "$fn" = "(builtin)" ]; then \
-                    echo "  OK (built-in): $req"; \
-                elif [ -n "$fn" ]; then \
-                    bn="$(basename "$fn")"; \
-                    grep -Fq "$bn" /tmp/initrd.list || { echo "FATAL: $req ($bn) missing from initramfs!"; exit 1; }; \
-                    echo "  OK (initramfs): $req -> $bn"; \
-                else \
-                    echo "  WARN (not in kernel tree): $req"; \
-                fi; \
-            done; \
+            grep -Fq "ostree-prepare-root" /tmp/initrd.list || { echo "FATAL: ostree-prepare-root missing!"; exit 1; }; \
             rm -f /tmp/initrd.list; \
+            test -f "$kdir/dtb/qcom/qcs8550-ayn-thor.dtb" || { echo "FATAL: qcs8550-ayn-thor.dtb missing!"; exit 1; }; \
+            find "$kdir" -name "rsinput.ko*" | grep -q . || { echo "FATAL: rsinput.ko missing!"; exit 1; }; \
         fi; \
     done; \
+    systemctl set-default graphical.target || true; \
     chmod 0755 /usr/bin/gemmaturbo-* /usr/bin/steamos-update /usr/libexec/gemmaturbo/*; \
     chmod 0440 /etc/sudoers.d/gemmaturbo; \
     if [ -f /etc/bluetooth/main.conf ]; then \
