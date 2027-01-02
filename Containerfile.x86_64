@@ -124,3 +124,33 @@ RUN set -euo pipefail; \
         printf '[zram0]\nzram-size = min(ram, 8192)\ncompression-algorithm = zstd\n' \
             > /etc/systemd/zram-generator.conf.d/99-gemmaturbo-zram.conf; \
     fi
+
+# 6. Modern Gaming & Classic Windows 98/XP Retro PC Gaming Optimizations
+RUN set -euo pipefail; \
+    printf 'kernel.split_lock_mitigate=0\nvm.max_map_count=2147483642\n' \
+        >> /etc/sysctl.d/99-gemmaturbo-perf.conf; \
+    if [ "${FLAVOR}" = "x86_64-handheld" ]; then \
+        printf 'MESA_SHADER_CACHE_MAX_SIZE=12G\nAMD_VULKAN_ICD=RADV\nOLLAMA_KEEP_ALIVE=5m\n' \
+            >> /etc/environment.d/90-gemmaturbo-handheld.conf; \
+        DNF="$(command -v dnf5 || command -v dnf)"; \
+        "$DNF" install -y --setopt=install_weak_deps=False \
+            file winetricks cabextract p7zip p7zip-plugins fluidsynth fluid-soundfont-gm \
+        || true; \
+        "$DNF" clean all && rm -rf /var/cache/dnf* /var/cache/libdnf5/*; \
+        printf '%s' 'IyEvdXNyL2Jpbi9lbnYgYmFzaApzZXQgLWV1byBwaXBlZmFpbAppZiBbICQjIC1sdCAxIF07IHRoZW4KICAgIGVjaG8gIlVzYWdlOiBnZW1tYXR1cmJvLXJldHJvLXJ1biAvcGF0aC90by9nYW1lLmV4ZSBbYXJncy4uLl0iCiAgICBleGl0IDEKZmkKRVhFPSIkMSIKSU5GTz0iJChmaWxlIC1iICIkRVhFIiAyPi9kZXYvbnVsbCB8fCBlY2hvIHVua25vd24pIgplY2hvICJbR2VtbWFUdXJibyBSZXRyb10gRGV0ZWN0ZWQ6ICRJTkZPIgoKaWYgZWNobyAiJElORk8iIHwgZ3JlcCAtcSAiUEUzMisiOyB0aGVuCiAgICBleHBvcnQgV0lORUFSQ0g9IndpbjY0IgogICAgZXhwb3J0IFdJTkVQUkVGSVg9IiR7V0lORVBSRUZJWDotJEhPTUUvLmxvY2FsL3NoYXJlL2dlbW1hdHVyYm8tcmV0cm8td2luNjR9IgogICAgZXhlYyBnYW1lc2NvcGUgLVcgMjU2MCAtSCAxNjAwIC1TIGZpdCAtLSB3aW5lICIkQCIKZWxpZiBlY2hvICIkSU5GTyIgfCBncmVwIC1xICJQRTMyIjsgdGhlbgogICAgZXhwb3J0IFBST1RPTl9VU0VfV0lORUQzRD0xCiAgICBleHBvcnQgV0lORUFSQ0g9IndpbjMyIgogICAgZXhwb3J0IFdJTkVQUkVGSVg9IiR7V0lORVBSRUZJWDotJEhPTUUvLmxvY2FsL3NoYXJlL2dlbW1hdHVyYm8tcmV0cm8td2luMzJ9IgogICAgaWYgWyAhIC1kICIkV0lORVBSRUZJWCIgXTsgdGhlbgogICAgICAgIHdpbmVib290IC0taW5pdCA+L2Rldi9udWxsIDI+JjEgfHwgdHJ1ZQogICAgICAgIHdpbmVjZmcgL3Ygd2luOTggPi9kZXYvbnVsbCAyPiYxIHx8IHRydWUKICAgIGZpCiAgICBleGVjIGdhbWVzY29wZSAtVyAyNTYwIC1IIDE2MDAgLXcgODAwIC1oIDYwMCAtUyBmaXQgLS0gd2luZSAiJEAiCmVsaWYgZWNobyAiJElORk8iIHwgZ3JlcCAtRXEgIk1TLURPUyBleGVjdXRhYmxlfE5FIGZvciBNUyBXaW5kb3dzIjsgdGhlbgogICAgaWYgY29tbWFuZCAtdiBkb3Nib3gteCA+L2Rldi9udWxsIDI+JjE7IHRoZW4KICAgICAgICBleGVjIGRvc2JveC14ICIkRVhFIgogICAgZWxpZiBmbGF0cGFrIGluZm8gY29tLmRvc2JveF94LkRPU0JveC1YID4vZGV2L251bGwgMj4mMTsgdGhlbgogICAgICAgIGV4ZWMgZmxhdHBhayBydW4gY29tLmRvc2JveF94LkRPU0JveC1YICIkRVhFIgogICAgZWxzZQogICAgICAgIGVjaG8gIltHZW1tYVR1cmJvIFJldHJvXSAxNi1iaXQgRE9TL1dpbmRvd3MgYmluYXJ5IGRldGVjdGVkLiIKICAgICAgICBlY2hvICJJbnN0YWxsIERPU0JveC1YIChvciA4NkJveCBmb3IgV2luOTggU0UpOiBmbGF0cGFrIGluc3RhbGwgLXkgZmxhdGh1YiBjb20uZG9zYm94X3guRE9TQm94LVgiCiAgICAgICAgZXhpdCAyCiAgICBmaQplbHNlCiAgICBleHBvcnQgUFJPVE9OX1VTRV9XSU5FRDNEPTEKICAgIGV4cG9ydCBXSU5FQVJDSD0iJHtXSU5FQVJDSDotd2luMzJ9IgogICAgZXhwb3J0IFdJTkVQUkVGSVg9IiR7V0lORVBSRUZJWDotJEhPTUUvLmxvY2FsL3NoYXJlL2dlbW1hdHVyYm8tcmV0cm8td2luMzJ9IgogICAgZXhlYyBnYW1lc2NvcGUgLVcgMjU2MCAtSCAxNjAwIC13IDgwMCAtaCA2MDAgLVMgZml0IC0tIHdpbmUgIiRAIgpmaQo=' | base64 -d > /usr/bin/gemmaturbo-retro-run; \
+        chmod 0755 /usr/bin/gemmaturbo-retro-run; \
+        printf '%s' 'W0Rlc2t0b3AgRW50cnldClR5cGU9QXBwbGljYXRpb24KTmFtZT1HZW1tYVR1cmJvIFJldHJvIFBDIExhdW5jaGVyCkNvbW1lbnQ9QXV0by1kZXRlY3QgMTYtYml0IERPUy9XaW45NSwgMzItYml0IFdpbjk4L1hQICg0OjMgR2FtZXNjb3BlKSwgb3IgNjQtYml0IFdpbmRvd3MgZXhlY3V0YWJsZXMKRXhlYz0vdXNyL2Jpbi9nZW1tYXR1cmJvLXJldHJvLXJ1biAlZgpJY29uPWFwcGxpY2F0aW9ucy1nYW1lcwpUZXJtaW5hbD1mYWxzZQpOb0Rpc3BsYXk9dHJ1ZQpNaW1lVHlwZT1hcHBsaWNhdGlvbi94LW1zLWRvcy1leGVjdXRhYmxlO2FwcGxpY2F0aW9uL3gtZG9zZXhlYzsK' | base64 -d > /usr/share/applications/gemmaturbo-retro-run.desktop; \
+    fi
+
+# 7. Memory & Background Daemon Trims (Baloo, ModemManager/cups-browsed, journald)
+RUN set -euo pipefail; \
+    mkdir -p /etc/xdg /etc/systemd/journald.conf.d; \
+    printf '[Journal]\nRuntimeMaxUse=64M\nSystemMaxUse=150M\n' \
+        > /etc/systemd/journald.conf.d/99-gemmaturbo-limits.conf; \
+    if [ "${FLAVOR}" = "x86_64-handheld" ]; then \
+        printf '[Basic Settings]\nIndexing-Enabled=false\n' \
+            > /etc/xdg/baloofilerc; \
+        for unit in ModemManager.service cups-browsed.service; do \
+            systemctl mask "$unit" 2>/dev/null || true; \
+        done; \
+    fi
