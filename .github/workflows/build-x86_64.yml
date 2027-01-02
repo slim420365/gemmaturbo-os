@@ -1,0 +1,144 @@
+name: Build & Publish GemmaTurbo OS (Universal x86_64 bootc + Optional Ventoy ISO)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Containerfile.x86_64"
+      - ".github/workflows/build-x86_64.yml"
+      - "rootfs/usr/share/gemma-studio/**"
+  workflow_dispatch:
+    inputs:
+      build_iso:
+        description: "Also build a Ventoy-ready UEFI installer ISO and attach to GitHub Release"
+        type: boolean
+        required: false
+        default: false
+      iso_flavor:
+        description: "Which x86_64 flavor to package into the UEFI ISO (when build_iso=true)"
+        type: choice
+        options:
+          - x86_64-desktop
+          - x86_64-desktop-nvidia
+          - x86_64-handheld
+        default: x86_64-desktop
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-x86_64-bootc:
+    name: Build ${{ matrix.flavor }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flavor: x86_64-desktop
+            base_image: ghcr.io/ublue-os/aurora:stable
+          - flavor: x86_64-desktop-nvidia
+            base_image: ghcr.io/ublue-os/aurora-nvidia-open:stable
+          - flavor: x86_64-handheld
+            base_image: ghcr.io/ublue-os/bazzite-deck:stable
+    outputs:
+      os_version: ${{ steps.ver.outputs.os_version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Resolve OS version
+        id: ver
+        run: |
+          OS_VER="$(cat VERSION | tr -d '[:space:]')"
+          echo "os_version=${OS_VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost || true
+          df -h
+
+      - name: Install Podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman buildah
+
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ${{ env.REGISTRY }} -u ${{ github.actor }} --password-stdin
+
+      - name: Build and push ${{ matrix.flavor }}
+        env:
+          OS_VER: ${{ steps.ver.outputs.os_version }}
+          FLAVOR: ${{ matrix.flavor }}
+          BASE_IMAGE: ${{ matrix.base_image }}
+        run: |
+          IMAGE_LOWER="$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')"
+          podman build \
+            --platform linux/amd64 \
+            --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+            --build-arg "FLAVOR=${FLAVOR}" \
+            --build-arg "OS_VER=${OS_VER}" \
+            --tag "${IMAGE_LOWER}:${FLAVOR}" \
+            --tag "${IMAGE_LOWER}:${FLAVOR}-v${OS_VER}" \
+            -f Containerfile.x86_64 .
+          podman push "${IMAGE_LOWER}:${FLAVOR}"
+          podman push "${IMAGE_LOWER}:${FLAVOR}-v${OS_VER}"
+
+  build-ventoy-iso:
+    name: Build Ventoy UEFI ISO (${{ inputs.iso_flavor }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_iso == true }}
+    needs: build-x86_64-bootc
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost || true
+          df -h
+
+      - name: Install Podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman
+
+      - name: Build bootable UEFI ISO via bootc-image-builder
+        env:
+          OS_VER: ${{ needs.build-x86_64-bootc.outputs.os_version }}
+          FLAVOR: ${{ inputs.iso_flavor }}
+        run: |
+          set -euo pipefail
+          IMAGE_LOWER="$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')"
+          mkdir -p output
+          sudo podman pull "${IMAGE_LOWER}:${FLAVOR}-v${OS_VER}"
+          sudo podman run --rm --privileged \
+            --pull=newer --security-opt label=type:unconfined_t \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            -v "$PWD/output:/output" \
+            quay.io/centos-bootc/bootc-image-builder:latest \
+            --type anaconda-iso \
+            --local \
+            "${IMAGE_LOWER}:${FLAVOR}-v${OS_VER}"
+          ISO_NAME="GemmaTurbo-OS-v${OS_VER}-${FLAVOR}.iso"
+          mv output/bootiso/install.iso "output/${ISO_NAME}"
+          sha256sum "output/${ISO_NAME}" > "output/${ISO_NAME}.sha256"
+          ls -lh "output/${ISO_NAME}"
+
+      - name: Upload ISO to GitHub Release
+        env:
+          OS_VER: ${{ needs.build-x86_64-bootc.outputs.os_version }}
+          FLAVOR: ${{ inputs.iso_flavor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${OS_VER}"
+          ISO_NAME="GemmaTurbo-OS-v${OS_VER}-${FLAVOR}.iso"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "output/${ISO_NAME}" "output/${ISO_NAME}.sha256" --clobber
+          else
+            gh release create "${TAG}" "output/${ISO_NAME}" "output/${ISO_NAME}.sha256" \
+              --title "GemmaTurbo OS ${TAG}" \
+              --notes "GemmaTurbo OS ${TAG} release assets."
+          fi

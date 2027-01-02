@@ -1,0 +1,81 @@
+# GemmaTurbo OS — Universal x86_64 bootc Image
+# Flavors:
+#   x86_64-desktop        (ghcr.io/ublue-os/aurora:stable)            -> 2012 iMac, Ryzen Mini PC Dock OS, AMD/Intel PCs
+#   x86_64-desktop-nvidia (ghcr.io/ublue-os/aurora-nvidia-open:stable)-> Modern NVIDIA RTX/GTX PCs (CUDA)
+#   x86_64-handheld       (ghcr.io/ublue-os/bazzite-deck:stable)      -> Lenovo Legion Go, ROG Ally, Steam Deck, AMD handhelds
+ARG BASE_IMAGE=ghcr.io/ublue-os/aurora:stable
+ARG FLAVOR=x86_64-desktop
+ARG OS_VER=6.4.5
+FROM ${BASE_IMAGE}
+
+ARG FLAVOR=x86_64-desktop
+ARG OS_VER=6.4.5
+
+LABEL org.opencontainers.image.title="GemmaTurbo OS (${FLAVOR})" \
+      org.opencontainers.image.version="${OS_VER}" \
+      org.opencontainers.image.description="Universal x86_64 GemmaTurbo OS built on Universal Blue with Gemma Studio, Ollama (ROCm/Vulkan/CUDA/CPU), Tailscale mesh, Zero-Trust firewall & Air-Gap privacy mode, Setup Wizard, unified Updater, and Thunderbolt/USB4 eGPU support." \
+      org.opencontainers.image.source="https://github.com/slim420365/gemmaturbo-os"
+
+# 1. Ensure universal desktop/AI/eGPU prerequisites are present
+RUN set -euo pipefail; \
+    DNF="$(command -v dnf5 || command -v dnf)"; \
+    "$DNF" install -y --setopt=install_weak_deps=False \
+        python3 python3-pip python3-pyside6 bolt curl jq zstd \
+    || true; \
+    "$DNF" clean all && rm -rf /var/cache/dnf* /var/cache/libdnf5/*
+
+# 2. Install Ollama Linux amd64 (auto-uses AMD ROCm/Vulkan, NVIDIA CUDA, or CPU)
+RUN set -euo pipefail; \
+    curl --proto '=https' --tlsv1.2 -fsSL https://ollama.com/download/ollama-linux-amd64.tar.zst -o /tmp/ollama.tar.zst && \
+    tar --zstd -xf /tmp/ollama.tar.zst -C /usr && \
+    rm -f /tmp/ollama.tar.zst
+
+# 3. Copy ONLY universal x86_64 GemmaTurbo OS assets (excludes Thor ARM64-only daemons/firmware/DTB)
+COPY rootfs/usr/share/gemma-studio/ /usr/share/gemma-studio/
+COPY rootfs/usr/share/gemmaturbo/ /usr/share/gemmaturbo/
+COPY rootfs/usr/share/decky-plugins/ /usr/share/decky-plugins/
+COPY rootfs/usr/share/icons/ /usr/share/icons/
+COPY rootfs/usr/bin/gemmaturbo-ctl \
+     rootfs/usr/bin/gemmaturbo-studio \
+     rootfs/usr/bin/gemmaturbo-browser \
+     rootfs/usr/bin/gemmaturbo-updater-gui \
+     rootfs/usr/bin/gemmaturbo-ram-turbo \
+     rootfs/usr/bin/gemmaturbo-setup-wizard \
+     /usr/bin/
+COPY rootfs/usr/libexec/gemmaturbo/gemmaturbo-apply-setup \
+     rootfs/usr/libexec/gemmaturbo/gemmaturbo-firewall-init \
+     rootfs/usr/libexec/gemmaturbo/gemmaturbo-privacy-shield \
+     rootfs/usr/libexec/gemmaturbo/gemmaturbo-ram-turbo \
+     rootfs/usr/libexec/gemmaturbo/gemmaturbo-user-sync \
+     rootfs/usr/libexec/gemmaturbo/bake-decky-plugins.py \
+     /usr/libexec/gemmaturbo/
+COPY rootfs/usr/lib/systemd/system/gemmaturbo-firewall.service \
+     rootfs/usr/lib/systemd/system/gemmaturbo-user-sync.service \
+     /usr/lib/systemd/system/
+COPY rootfs/usr/lib/systemd/user/ollama.service \
+     rootfs/usr/lib/systemd/user/gemma-studio.service \
+     /usr/lib/systemd/user/
+COPY rootfs/usr/share/applications/gemmaturbo-studio.desktop \
+     rootfs/usr/share/applications/gemmaturbo-updater.desktop \
+     rootfs/usr/share/applications/gemmaturbo-ram-turbo.desktop \
+     rootfs/usr/share/applications/google-*.desktop \
+     /usr/share/applications/
+COPY rootfs/etc/sudoers.d/gemmaturbo /etc/sudoers.d/gemmaturbo
+COPY rootfs/etc/sysctl.d/99-gemmaturbo-security.conf /etc/sysctl.d/99-gemmaturbo-security.conf
+
+# 4. Build Gemma Studio Python venv, stamp flavor metadata, and enable universal services
+RUN set -euo pipefail; \
+    mkdir -p /usr/lib/gemmaturbo; \
+    printf '%s\n' "${OS_VER}" > /usr/lib/gemmaturbo/version; \
+    printf '%s\n' "${FLAVOR}" > /usr/lib/gemmaturbo/flavor; \
+    python3 -m venv /usr/lib/gemma-studio-venv && \
+    /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir --upgrade pip && \
+    /usr/lib/gemma-studio-venv/bin/pip install --no-cache-dir -r /usr/share/gemma-studio/app/requirements.txt; \
+    chmod 0755 /usr/bin/gemmaturbo-* /usr/libexec/gemmaturbo/*; \
+    chmod 0440 /etc/sudoers.d/gemmaturbo; \
+    systemctl enable boltd.service tailscaled.service firewalld.service \
+                     gemmaturbo-firewall.service gemmaturbo-user-sync.service 2>/dev/null || true; \
+    systemctl --global enable ollama.service gemma-studio.service 2>/dev/null || true; \
+    if [ "${FLAVOR}" = "x86_64-handheld" ]; then \
+        python3 /usr/libexec/gemmaturbo/bake-decky-plugins.py /usr/share/decky-plugins || true; \
+    fi
