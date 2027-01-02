@@ -177,7 +177,7 @@ jobs:
       - name: Install Podman & disk imaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y podman gdisk dosfstools e2fsprogs parted zstd gzip
+          sudo apt-get install -y podman gdisk dosfstools e2fsprogs parted zstd xz-utils
 
       - name: Log in to GHCR
         run: |
@@ -231,9 +231,9 @@ jobs:
           cleanup
           trap - EXIT
 
-          gzip -6 "${IMG_NAME}"
-          sha256sum "${IMG_NAME}.gz" > "${IMG_NAME}.gz.sha256"
-          ls -lh "${IMG_NAME}.gz" "${IMG_NAME}.gz.sha256"
+          xz -T0 -6 "${IMG_NAME}"
+          sha256sum "${IMG_NAME}.xz" > "${IMG_NAME}.xz.sha256"
+          ls -lh "${IMG_NAME}.xz" "${IMG_NAME}.xz.sha256"
 
       - name: Publish microSD Installer to GitHub Release
         env:
@@ -241,9 +241,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${OS_VER}"
-          IMG_GZ="GemmaTurbo-OS-v${OS_VER}-AYN-Thor-SD-Installer.img.gz"
+          IMG_XZ="GemmaTurbo-OS-v${OS_VER}-AYN-Thor-SD-Installer.img.xz"
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${IMG_GZ}" "${IMG_GZ}.sha256" --clobber
+            gh release upload "${TAG}" "${IMG_XZ}" "${IMG_XZ}.sha256" --clobber
           else
-            gh release create "${TAG}" "${IMG_GZ}" "${IMG_GZ}.sha256"               --title "GemmaTurbo OS ${TAG} (AYN Thor SD Live/Installer + Fixes)"               --notes "Flashable OpenABL microSD Live/Installer image for AYN Thor. Reflashes ONLY the internal Linux UFS partition + OpenABL ESP while keeping Android and Qualcomm dual-boot partitions intact. Includes first-boot custom user onboarding, bottom-screen on-screen keyboard, fixed Bottom Deck proportions, smooth left-stick mouse, and dual-OLED touch firmware/rules."
+            gh release create "${TAG}" "${IMG_XZ}" "${IMG_XZ}.sha256"               --title "GemmaTurbo OS ${TAG} (AYN Thor SD Live/Installer + Fixes)"               --notes "Flashable OpenABL microSD Live/Installer image for AYN Thor. Reflashes ONLY the internal Linux UFS partition + OpenABL ESP while keeping Android and Qualcomm dual-boot partitions intact. Includes first-boot custom user onboarding, bottom-screen on-screen keyboard, fixed Bottom Deck proportions, smooth left-stick mouse, and dual-OLED touch firmware/rules."
           fi
