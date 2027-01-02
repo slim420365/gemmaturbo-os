@@ -228,10 +228,11 @@ jobs:
             fi
           done
 
+          sudo fstrim -v /mnt/gemma-sd || true
           cleanup
           trap - EXIT
 
-          xz -T0 -6 "${IMG_NAME}"
+          xz -T0 -9 "${IMG_NAME}"
           sha256sum "${IMG_NAME}.xz" > "${IMG_NAME}.xz.sha256"
           ls -lh "${IMG_NAME}.xz" "${IMG_NAME}.xz.sha256"
 
@@ -242,8 +243,20 @@ jobs:
         run: |
           TAG="v${OS_VER}"
           IMG_XZ="GemmaTurbo-OS-v${OS_VER}-AYN-Thor-SD-Installer.img.xz"
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${IMG_XZ}" "${IMG_XZ}.sha256" --clobber
+          SIZE_BYTES="$(stat -c%s "${IMG_XZ}")"
+          echo "Compressed SD image size: ${SIZE_BYTES} bytes"
+          ASSETS=("${IMG_XZ}.sha256")
+          NOTES="Flashable OpenABL microSD Live/Installer image for AYN Thor. Reflashes ONLY the internal Linux UFS partition + OpenABL ESP while keeping Android and Qualcomm dual-boot partitions intact. Includes first-boot custom user onboarding, bottom-screen on-screen keyboard, fixed Bottom Deck proportions, smooth left-stick mouse, and dual-OLED touch firmware/rules."
+          if [ "${SIZE_BYTES}" -lt 2100000000 ]; then
+            ASSETS=("${IMG_XZ}" "${IMG_XZ}.sha256")
           else
-            gh release create "${TAG}" "${IMG_XZ}" "${IMG_XZ}.sha256"               --title "GemmaTurbo OS ${TAG} (AYN Thor SD Live/Installer + Fixes)"               --notes "Flashable OpenABL microSD Live/Installer image for AYN Thor. Reflashes ONLY the internal Linux UFS partition + OpenABL ESP while keeping Android and Qualcomm dual-boot partitions intact. Includes first-boot custom user onboarding, bottom-screen on-screen keyboard, fixed Bottom Deck proportions, smooth left-stick mouse, and dual-OLED touch firmware/rules."
+            echo "Image exceeds GitHub 2 GiB single-asset cap; splitting into 1800 MiB parts..."
+            split -b 1800M -d --additional-suffix=.part "${IMG_XZ}" "${IMG_XZ}."
+            ASSETS=(${IMG_XZ}.*.part "${IMG_XZ}.sha256")
+            NOTES="${NOTES} Reassemble before flashing: cat ${IMG_XZ}.*.part > ${IMG_XZ}"
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ASSETS[@]}" --clobber
+          else
+            gh release create "${TAG}" "${ASSETS[@]}" --title "GemmaTurbo OS ${TAG} (AYN Thor SD Live/Installer + Fixes)" --notes "${NOTES}"
           fi
