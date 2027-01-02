@@ -6,6 +6,18 @@ ARG THOR_KERNEL_PKG="kernel-sm8550-thor"
 ARG THOR_DTB_URL=""
 ARG THOR_KERNEL_SOURCE=ghcr.io/armada-os/armada:beta
 FROM ${THOR_KERNEL_SOURCE} AS thor_kernel_fw
+RUN mkdir -p /tmp/thor_touch_stage/usr/lib/firmware /tmp/thor_touch_stage/usr/lib/udev/rules.d && \
+    for fwdir in goodix novatek focaltech himax ilitek synaptics; do \
+        if [ -d "/usr/lib/firmware/${fwdir}" ]; then \
+            cp -a "/usr/lib/firmware/${fwdir}" "/tmp/thor_touch_stage/usr/lib/firmware/"; \
+        fi; \
+    done && \
+    for fwf in /usr/lib/firmware/*goodix* /usr/lib/firmware/*novatek* /usr/lib/firmware/*focal* /usr/lib/firmware/*fts* /usr/lib/firmware/*gt9* /usr/lib/firmware/*nt36* /usr/lib/firmware/*hx83* /usr/lib/firmware/*thor*; do \
+        [ -e "$fwf" ] && cp -a "$fwf" /tmp/thor_touch_stage/usr/lib/firmware/ || true; \
+    done && \
+    for ur in /usr/lib/udev/rules.d/*thor* /usr/lib/udev/rules.d/*touch* /usr/lib/udev/rules.d/*ayn* /usr/lib/udev/rules.d/*display*; do \
+        [ -f "$ur" ] && cp -a "$ur" /tmp/thor_touch_stage/usr/lib/udev/rules.d/ || true; \
+    done
 FROM ${BASE_IMAGE}
 
 ARG THOR_KERNEL_REPO=""
@@ -90,10 +102,7 @@ COPY --from=thor_kernel_fw /usr/lib/firmware/qcom/ /usr/lib/firmware/qcom/
 COPY --from=thor_kernel_fw /usr/lib/firmware/ath12k/ /usr/lib/firmware/ath12k/
 COPY --from=thor_kernel_fw /usr/lib/firmware/qca/ /usr/lib/firmware/qca/
 COPY --from=thor_kernel_fw /usr/share/alsa/ucm2/ /usr/share/alsa/ucm2/
-RUN --mount=from=thor_kernel_fw,source=/usr/lib,target=/mnt/thor_lib \
-    set -euo pipefail; \
-    for fwdir in goodix novatek focaltech himax ilitek synaptics; do \
-        if [ -d "/mnt/thor_lib/firmware/${fwdir}" ]; then \
+COPY --from=thor_kernel_fw /tmp/thor_touch_stage/ /rmware/${fwdir}" ]; then \
             mkdir -p "/usr/lib/firmware/${fwdir}"; \
             cp -a "/mnt/thor_lib/firmware/${fwdir}/." "/usr/lib/firmware/${fwdir}/"; \
         fi; \
